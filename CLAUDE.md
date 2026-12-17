@@ -21,9 +21,10 @@ It is a product in its own right, not a module of another system.
 ## Tech rules
 
 - **C# / .NET 10 only.** ASP.NET Core for the API, .NET Worker Services for background processing, Azure Functions (.NET isolated) where serverless fits. No Python in this repo.
-- PostgreSQL is the primary store (metadata, OCR text, full-text search; later pgvector).
+- **Azure SQL Database (free tier)** is the primary store: metadata, OCR text, full-text search, and later the native `vector` type for embeddings. No PostgreSQL. EF Core with the SQL Server provider.
+- The free tier is serverless General Purpose with a monthly allowance (100,000 vCore seconds, 32 GB data per database) and pauses when it runs out. Open connections stop auto-pause and burn vCore seconds, so do not keep the app connected to Azure SQL when idle; develop against the local container.
 - Infrastructure as code: Terraform. CI/CD: GitHub Actions.
-- Local development runs on **Docker Compose** (PostgreSQL, Azurite for Blob, Service Bus emulator, etc.). Azure resources are created only for a concrete exercise or deployment and torn down afterwards.
+- Local development runs on **Docker Compose** (SQL Server 2025 container with full-text search, Azurite for Blob, Service Bus emulator, etc.). Azure resources are created only for a concrete exercise or deployment and torn down afterwards.
 - When using an Azure SDK or .NET API, check the current Microsoft Learn docs rather than relying on memory.
 
 ## Target architecture (end state, not day one)
@@ -35,7 +36,7 @@ Clients (CRM, ...) ──► Document Intelligence API (ASP.NET Core, .NET 10)
                               │
           ┌───────────────────┼─────────────────────────┐
           ▼                   ▼                         ▼
-   Azure Blob Storage   Azure Service Bus         Azure SQL / PostgreSQL
+   Azure Blob Storage   Azure Service Bus         Azure SQL Database
    originals,           DocumentUploaded,         metadata, OCR text, FTS
    processed files      OCRRequested,
                         AnalysisRequested
@@ -47,7 +48,7 @@ Clients (CRM, ...) ──► Document Intelligence API (ASP.NET Core, .NET 10)
                  - Indexing worker
                               │
                               ▼
-                 Azure AI Search / pgvector: semantic and vector search
+                 Azure AI Search / Azure SQL vector: semantic and vector search
 ```
 
 Start as a **modular monolith**: the API plus one worker. Split components into separate deployables only when there is a reason to.
@@ -56,11 +57,11 @@ Start as a **modular monolith**: the API plus one worker. Split components into 
 
 Every stage ends with working functionality.
 
-1. **Document Processing MVP** (current). .NET 10 Web API, Blob Storage, PostgreSQL, Service Bus, background worker, Tesseract / Azure Document Intelligence, full-text search.
+1. **Document Processing MVP** (current). .NET 10 Web API, Blob Storage, Azure SQL Database, Service Bus, background worker, Tesseract / Azure Document Intelligence, full-text search.
    *Done when:* you upload a PDF and can search for any phrase in its content.
 2. **Event-driven architecture.** Event Grid, Azure Functions, Service Bus topics/subscriptions, dead-letter queue, retry policies, idempotency.
    *Done when:* processing survives failures and heavy load.
-3. **AI and RAG.** Embeddings, PostgreSQL + pgvector, Cosmos DB for NoSQL, Change Feed Processor, Azure Managed Redis, semantic search, RAG with metadata filtering.
+3. **AI and RAG.** Embeddings, Azure SQL vector search, Cosmos DB for NoSQL, Change Feed Processor, Azure Managed Redis, semantic search, RAG with metadata filtering.
    *Done when:* you ask about document content and get an answer citing source pages.
 4. **Containerization and scaling.** Docker, Azure Container Registry, ACR Tasks, Azure Container Apps, KEDA, revisions, AKS and Kubernetes manifests.
    *Done when:* document processing scales automatically.
@@ -76,7 +77,7 @@ src/                         production code, one folder per .NET project
   DocumentIntelligence.Api/            public REST API (upload, status, text, search, analysis)
   DocumentIntelligence.Application/    use cases, commands/queries, ports (interfaces)
   DocumentIntelligence.Domain/         entities, value objects, domain events; no dependencies
-  DocumentIntelligence.Infrastructure/ adapters: PostgreSQL, Blob, Service Bus, OCR engines, LLMs
+  DocumentIntelligence.Infrastructure/ adapters: Azure SQL, Blob, Service Bus, OCR engines, LLMs
   DocumentIntelligence.Worker.Ocr/     OCR worker (stage 1)
   DocumentIntelligence.Worker.Ai/      classification, extraction, embeddings (stage 3)
   DocumentIntelligence.Worker.Indexing/ full-text and vector indexing (stage 3)
@@ -126,7 +127,7 @@ Do not provision Azure services before their stage needs them.
 
 | Service | When |
 |---|---|
-| Blob Storage, PostgreSQL | From the start |
+| Blob Storage, Azure SQL Database (free tier) | From the start |
 | Application Insights | Already in the MVP |
 | Azure Document Intelligence | As needed |
 | Service Bus | Stage 2 in Azure (emulator locally for the MVP) |
@@ -138,7 +139,7 @@ Do not provision Azure services before their stage needs them.
 ## Two backlogs
 
 - **Product backlog**: platform features.
-- **AI-200 learning backlog**: exam skills practised while building those features (ACR, Container Apps, KEDA, AKS, Cosmos DB + Change Feed, pgvector, Redis, Service Bus, Event Grid, Functions, Key Vault, App Configuration, OpenTelemetry, KQL). Notes go in `docs/ai-200/`.
+- **AI-200 learning backlog**: exam skills practised while building those features (ACR, Container Apps, KEDA, AKS, Cosmos DB + Change Feed, vector search, Redis, Service Bus, Event Grid, Functions, Key Vault, App Configuration, OpenTelemetry, KQL). Notes go in `docs/ai-200/`.
 
 AI-200 also expects basic Python; that is learned separately and stays out of this repo.
 

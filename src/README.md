@@ -7,7 +7,7 @@ Production code. One folder per .NET project, named `DocumentIntelligence.<Part>
 | `DocumentIntelligence.Api` | ASP.NET Core public API: upload, status, text, search, analysis | 1 |
 | `DocumentIntelligence.Application` | Use cases, commands/queries, ports (interfaces) | 1 |
 | `DocumentIntelligence.Domain` | Entities, value objects, domain events. No dependencies | 1 |
-| `DocumentIntelligence.Infrastructure` | Adapters: PostgreSQL, Blob Storage, Service Bus, OCR engines, LLM providers | 1 |
+| `DocumentIntelligence.Infrastructure` | Adapters: Azure SQL, Blob Storage, Service Bus, OCR engines, LLM providers | 1 |
 | `DocumentIntelligence.Worker.Ocr` | Background worker: OCR and text extraction | 1 |
 | `DocumentIntelligence.Worker.Ai` | Classification, extraction, embeddings, summaries | 3 |
 | `DocumentIntelligence.Worker.Indexing` | Full-text and vector indexing | 3 |
