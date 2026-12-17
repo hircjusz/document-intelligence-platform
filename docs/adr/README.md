@@ -16,3 +16,4 @@ Status values: Proposed, Accepted, Superseded by NNNN, Deprecated.
 | [0008](0008-ocr-engine-behind-an-interface.md) | OCR engine behind an interface: Tesseract first, Document Intelligence second | Accepted |
 | [0009](0009-container-registry-ghcr.md) | Container registry: GHCR; ACR only in a lab | Accepted |
 | [0010](0010-service-bus-basic-queue-in-stage-1.md) | Service Bus Basic as the message broker (queues only) | Accepted |
+| [0011](0011-github-actions-oidc-to-azure.md) | Deploy to Azure from GitHub Actions with OIDC workload identity federation | Accepted |
