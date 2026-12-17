@@ -10,8 +10,8 @@ Status: `todo`, `doing`, `done`.
 
 | Skill | How it is practised | Stage | Status |
 |---|---|---|---|
-| Build, store, version and manage images in Azure Container Registry | Move images from GHCR to ACR (ADR 0009) | 4 | todo |
-| Build and run images with ACR Tasks | CI builds in Azure with ACR Tasks | 4 | todo |
+| Build, store, version and manage images in Azure Container Registry | Lab: temporary ACR Basic, deleted afterwards; the product stays on GHCR (ADR 0009) | 4 (lab) | todo |
+| Build and run images with ACR Tasks | Same lab: build the API and worker images with ACR Tasks, pull with Managed Identity | 4 (lab) | todo |
 | Deploy containers to App Service (env vars and secrets) | Lab: run the API image on App Service | 4 (lab) | todo |
 | Deploy to Azure Container Apps, environment configuration, revisions | API and OCR worker hosting (ADR 0004); revisions and traffic splitting in Stage 4 | 1, 4 | todo |
 | Event-driven scaling with KEDA in Container Apps | Worker scales on queue length | 1, 4 | todo |

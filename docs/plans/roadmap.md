@@ -43,7 +43,7 @@ Detailed tasks: [stage-1-mvp.md](stage-1-mvp.md). Requirements: [`docs/requireme
 
 **Done when:** document processing scales automatically.
 
-- Move images to **Azure Container Registry** with **ACR Tasks** builds and Managed Identity pulls (ADR 0009).
+- Images stay on GHCR (ADR 0009). **ACR lab**: a temporary ACR Basic registry, ACR Tasks builds and Managed Identity pulls, deleted after the exercise.
 - KEDA tuning (messages per replica, cooldown, max replicas) based on measured throughput.
 - Revisions and traffic splitting for safe API releases; **Container Apps jobs** for batch reprocessing and cleanup (purging soft-deleted documents).
 - **AKS lab**: the same images deployed with Kubernetes manifests in `infrastructure/kubernetes/`, created and torn down for the exercise.
@@ -52,7 +52,7 @@ Detailed tasks: [stage-1-mvp.md](stage-1-mvp.md). Requirements: [`docs/requireme
 
 **Done when:** production-grade access control and full diagnostics.
 
-- **Managed Identity** everywhere (SQL, Blob, Service Bus, registry); no connection-string secrets left.
+- **Managed Identity** for SQL, Blob and Service Bus; no connection-string secrets left. The GHCR pull token (ADR 0009) moves to Key Vault.
 - **Key Vault** for remaining secrets with rotation; **App Configuration** for feature flags and engine selection.
 - **OpenTelemetry** SDK instrumentation across API, workers and Functions; distributed traces in Application Insights.
 - **Log Analytics and KQL**: saved queries and a workbook for processing latency, failure reasons and cost signals.

@@ -2,7 +2,7 @@
 
 **Goal:** a signed-in user uploads a PDF in the panel and can search for any phrase in its content.
 
-**Inputs:** [requirements](../requirements/stage-1-mvp.md), [non-functional requirements](../requirements/non-functional.md), ADRs [0001](../adr/0001-standalone-platform-with-public-api.md)–[0009](../adr/0009-container-registry-ghcr-then-acr.md), accepted panel mockup, Impeccable critique (`.impeccable/critique/`).
+**Inputs:** [requirements](../requirements/stage-1-mvp.md), [non-functional requirements](../requirements/non-functional.md), ADRs [0001](../adr/0001-standalone-platform-with-public-api.md)–[0010](../adr/0010-service-bus-basic-queue-in-stage-1.md), accepted panel mockup, Impeccable critique (`.impeccable/critique/`).
 
 **How to read this plan:** tasks are in the order they should be done. Each task ends with something that works and is merged through its own pull request. Requirement IDs in brackets say what the task delivers. Commands are added to CLAUDE.md as soon as the task that creates them is merged.
 
@@ -11,7 +11,7 @@
 | # | Question | Recommendation | Needed by |
 |---|---|---|---|
 | Q-A | Which queue does the worker use **in Azure** in Stage 1? | **Decided:** Service Bus Basic from Stage 1 and beyond, queues only ([ADR 0010](../adr/0010-service-bus-basic-queue-in-stage-1.md)). | Task 13 |
-| Q-B | ADR 0009 (GHCR first, ACR from Stage 4) is Proposed. | Accept. | Task 12 |
+| Q-B | Which container registry? | **Decided:** GHCR in all stages; ACR only in a Stage 4 lab ([ADR 0009](../adr/0009-container-registry-ghcr.md)). | Task 12 |
 | Q-C | UI language (requirements Q1). | English UI for Stage 1. | Task 10 |
 | Q-D | Allowlist management (requirements Q2). | Configuration only. | Task 9 |
 
@@ -125,7 +125,7 @@ Build in `src/DocumentIntelligence.Web/` (Vite, React, TypeScript, Tailwind), us
 
 ### 12. Registry and build pipeline
 
-- GitHub Actions builds and pushes images to GHCR tagged with the commit SHA on merge to `main`. [ADR 0009, pending Q-B]
+- GitHub Actions builds and pushes images to GHCR tagged with the commit SHA on merge to `main`. [ADR 0009]
 
 ### 13. Azure infrastructure (Terraform)
 

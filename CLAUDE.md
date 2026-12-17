@@ -68,7 +68,7 @@ Every stage ends with working functionality.
    *Done when:* processing survives failures and heavy load.
 3. **AI and RAG.** Embeddings, Azure SQL vector search, Cosmos DB for NoSQL, Change Feed Processor, Azure Managed Redis, semantic search, RAG with metadata filtering.
    *Done when:* you ask about document content and get an answer citing source pages.
-4. **Scaling and container platform depth.** ACR Tasks, KEDA tuning, revisions and traffic splitting, Container Apps jobs, AKS and Kubernetes manifests (lab). Basic Container Apps hosting already exists from Stage 1.
+4. **Scaling and container platform depth.** ACR and ACR Tasks (lab; the product stays on GHCR, ADR 0009), KEDA tuning, revisions and traffic splitting, Container Apps jobs, AKS and Kubernetes manifests (lab). Basic Container Apps hosting already exists from Stage 1.
    *Done when:* document processing scales automatically.
 5. **Security and observability.** Managed Identity, Key Vault, App Configuration, OpenTelemetry, Application Insights, Log Analytics and KQL.
    *Done when:* production-grade access control and full diagnostics.
@@ -143,7 +143,7 @@ When choosing a service or SKU, pick the **cheapest option that is still suffici
 | Container Apps (Consumption, scale to zero) | Stage 1 |
 | Static Web Apps (Free plan) | Stage 1 |
 | Microsoft Entra ID app registrations | Stage 1 (free) |
-| Container registry | Stage 1: GitHub Container Registry (free) or ACR Basic |
+| Container registry | GitHub Container Registry (free) in all stages (ADR 0009); ACR only in a short Stage 4 lab |
 | AKS | Lab exercises only |
 | Key Vault | Stage 5 |
 
