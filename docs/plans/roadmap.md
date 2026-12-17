@@ -9,7 +9,7 @@ Every stage ends with working functionality. Infrastructure is added when a prod
 - React panel on Static Web Apps (Free) with Entra ID sign-in: documents list, upload dialog, details, search, categories, phone layout.
 - .NET 10 API and OCR worker on Azure Container Apps (Consumption, scale to zero).
 - Blob Storage for originals; Azure SQL Database (free offer) for metadata, per-page text and full-text search.
-- Queue between API and worker: Service Bus emulator locally; in Azure see open question Q-A in the Stage 1 plan.
+- Queue between API and worker: Service Bus emulator locally, Service Bus Basic in Azure (ADR 0010).
 - Tesseract OCR by default, Azure Document Intelligence (F0) as a second engine behind the same port.
 - Keyword-based automatic categorisation from user-defined categories.
 - Application Insights basic telemetry.

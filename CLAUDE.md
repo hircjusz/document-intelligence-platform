@@ -138,7 +138,7 @@ When choosing a service or SKU, pick the **cheapest option that is still suffici
 | Blob Storage, Azure SQL Database (free tier) | From the start |
 | Application Insights | Already in the MVP |
 | Azure Document Intelligence | As needed |
-| Service Bus | Stage 2 in Azure (emulator locally for the MVP) |
+| Service Bus | Stage 1: Basic tier queue (ADR 0010), emulator locally; Stage 2: Standard for topics |
 | Cosmos DB, Azure Managed Redis | Stage 3 |
 | Container Apps (Consumption, scale to zero) | Stage 1 |
 | Static Web Apps (Free plan) | Stage 1 |

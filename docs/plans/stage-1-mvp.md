@@ -10,7 +10,7 @@
 
 | # | Question | Recommendation | Needed by |
 |---|---|---|---|
-| Q-A | Which queue does the worker use **in Azure** in Stage 1? CLAUDE.md places Service Bus in Azure at Stage 2, but the worker deployed in Stage 1 needs a queue that KEDA can scale on. | Service Bus **Basic** namespace in Stage 1 (queues only, per-operation billing, effectively cents a month). Topics, DLQ tooling and the rest stay in Stage 2. Record in an ADR. | Task 13 |
+| Q-A | Which queue does the worker use **in Azure** in Stage 1? | **Decided:** Service Bus Basic from Stage 1 ([ADR 0010](../adr/0010-service-bus-basic-queue-in-stage-1.md)). | Task 13 |
 | Q-B | ADR 0009 (GHCR first, ACR from Stage 4) is Proposed. | Accept. | Task 12 |
 | Q-C | UI language (requirements Q1). | English UI for Stage 1. | Task 10 |
 | Q-D | Allowlist management (requirements Q2). | Configuration only. | Task 9 |
@@ -130,7 +130,7 @@ Build in `src/DocumentIntelligence.Web/` (Vite, React, TypeScript, Tailwind), us
 ### 13. Azure infrastructure (Terraform)
 
 - Remote state in a storage account (documented bootstrap).
-- Resource group, Storage account (Blob, private containers), Azure SQL logical server + database on the **free offer**, queue per Q-A, Log Analytics workspace + Application Insights, Container Apps environment (Consumption), `api` app (ingress, min 0) and `worker-ocr` app (no ingress, min 0, KEDA queue rule), Static Web App (Free).
+- Resource group, Storage account (Blob, private containers), Azure SQL logical server + database on the **free offer**, Service Bus Basic namespace with the `document-processing` queue (ADR 0010), Log Analytics workspace + Application Insights, Container Apps environment (Consumption), `api` app (ingress, min 0) and `worker-ocr` app (no ingress, min 0, KEDA queue rule), Static Web App (Free).
 - All SKUs as variables with cheap defaults. [NFR-COST-3]
 - Outputs consumed by the deploy workflow.
 - `docs/deploy/stage-1-azure.md`: create, deploy, tear down, expected costs. [NFR-OPS-5]
@@ -161,7 +161,7 @@ Build in `src/DocumentIntelligence.Web/` (Vite, React, TypeScript, Tailwind), us
 | Static Web Apps | Free | 0 |
 | Azure SQL Database | Free offer (serverless GP) | 0 within allowance |
 | Storage account (Blob) | Standard LRS, Hot | Cents for a few GB |
-| Queue (Q-A) | Service Bus Basic | Cents |
+| Queue | Service Bus Basic (ADR 0010) | Cents |
 | Application Insights / Log Analytics | Pay-as-you-go, sampling on | 0 within the free ingestion allowance |
 | Document Intelligence | F0 | 0 |
 | Entra ID app registrations | Free | 0 |
