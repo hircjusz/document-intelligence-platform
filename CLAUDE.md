@@ -16,6 +16,7 @@ It is a product in its own right, not a module of another system.
 
 - The folder structure exists (see Repository layout); no code yet.
 - **Current focus: Stage 1, Document Processing MVP** (see Roadmap).
+- Stage 1 plan: `docs/plans/stage-1-mvp.md`; requirements: `docs/requirements/`; decisions: `docs/adr/`; AI-200 backlog: `docs/ai-200/learning-backlog.md`.
 - Build, test and run commands are **TBD**. Do not invent them; add them here once the solution exists.
 
 ## Tech rules
@@ -63,11 +64,11 @@ Every stage ends with working functionality.
 
 1. **Document Processing MVP** (current). React admin panel on Static Web Apps with Entra ID sign-in, .NET 10 Web API and OCR worker hosted on Azure Container Apps, Blob Storage, Azure SQL Database, Service Bus, background worker, Tesseract / Azure Document Intelligence, full-text search.
    *Done when:* a signed-in user uploads a PDF in the panel and can search for any phrase in its content.
-2. **Event-driven architecture.** Event Grid, Azure Functions, Service Bus topics/subscriptions, dead-letter queue, retry policies, idempotency.
+2. **Event-driven architecture.** Event Grid, Azure Functions, Service Bus queues per consumer (Basic tier; topics/subscriptions as a Standard lab, ADR 0010), dead-letter queue, retry policies, idempotency.
    *Done when:* processing survives failures and heavy load.
 3. **AI and RAG.** Embeddings, Azure SQL vector search, Cosmos DB for NoSQL, Change Feed Processor, Azure Managed Redis, semantic search, RAG with metadata filtering.
    *Done when:* you ask about document content and get an answer citing source pages.
-4. **Scaling and container platform depth.** ACR Tasks, KEDA tuning, revisions and traffic splitting, Container Apps jobs, AKS and Kubernetes manifests (lab). Basic Container Apps hosting already exists from Stage 1.
+4. **Scaling and container platform depth.** ACR and ACR Tasks (lab; the product stays on GHCR, ADR 0009), KEDA tuning, revisions and traffic splitting, Container Apps jobs, AKS and Kubernetes manifests (lab). Basic Container Apps hosting already exists from Stage 1.
    *Done when:* document processing scales automatically.
 5. **Security and observability.** Managed Identity, Key Vault, App Configuration, OpenTelemetry, Application Insights, Log Analytics and KQL.
    *Done when:* production-grade access control and full diagnostics.
@@ -137,12 +138,12 @@ When choosing a service or SKU, pick the **cheapest option that is still suffici
 | Blob Storage, Azure SQL Database (free tier) | From the start |
 | Application Insights | Already in the MVP |
 | Azure Document Intelligence | As needed |
-| Service Bus | Stage 2 in Azure (emulator locally for the MVP) |
+| Service Bus | Basic tier from Stage 1, queues only (ADR 0010); emulator locally. Topics and other Standard features only in a short lab |
 | Cosmos DB, Azure Managed Redis | Stage 3 |
 | Container Apps (Consumption, scale to zero) | Stage 1 |
 | Static Web Apps (Free plan) | Stage 1 |
 | Microsoft Entra ID app registrations | Stage 1 (free) |
-| Container registry | Stage 1: GitHub Container Registry (free) or ACR Basic |
+| Container registry | GitHub Container Registry (free) in all stages (ADR 0009); ACR only in a short Stage 4 lab |
 | AKS | Lab exercises only |
 | Key Vault | Stage 5 |
 
