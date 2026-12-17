@@ -130,6 +130,7 @@ Build in `src/DocumentIntelligence.Web/` (Vite, React, TypeScript, Tailwind), us
 ### 13. Azure infrastructure (Terraform)
 
 - Deployment identity: app registration with OIDC federated credentials for this repository and a `dev` GitHub environment with manual approval; no client secret ([ADR 0011](../adr/0011-github-actions-oidc-to-azure.md)).
+- Subscription pinned to `Subscription 1` (`97584fee-0207-41e6-b614-a4692178600c`) in the `azurerm` provider and in the workflows; never rely on the local `az` default ([docs/deploy](../deploy/README.md)).
 - Remote state in a storage account (documented bootstrap).
 - Resource group, Storage account (Blob, private containers), Azure SQL logical server + database on the **free offer**, Service Bus Basic namespace with the `document-processing` queue (ADR 0010), Log Analytics workspace + Application Insights, Container Apps environment (Consumption), `api` app (ingress, min 0) and `worker-ocr` app (no ingress, min 0, KEDA queue rule), Static Web App (Free).
 - All SKUs as variables with cheap defaults. [NFR-COST-3]
