@@ -30,6 +30,7 @@ It is a product in its own right, not a module of another system.
 - Local development runs on **Docker Compose** (SQL Server 2025 container with full-text search, Azurite for Blob, Service Bus emulator, etc.). Azure resources are created only for a concrete exercise or deployment and torn down afterwards.
 - **Hosting: Azure Container Apps from Stage 1.** The API and every worker run as separate container apps in one Container Apps environment on the Consumption profile. The API has HTTP ingress; workers have no ingress and scale on queue length (KEDA scale rule for Service Bus), with min replicas = 0 so idle apps cost nothing. Each app gets its own Dockerfile in `infrastructure/docker/`.
 - When using an Azure SDK or .NET API, check the current Microsoft Learn docs rather than relying on memory.
+- **Azure subscription: always `Subscription 1` (ID `97584fee-0207-41e6-b614-a4692178600c`), the owner's personal account.** The owner's machine is also signed in to other tenants and subscriptions (Legisratios) that must never be used for this project. Before any `az` or Terraform command, check `az account show --query "{name:name, id:id}"` and switch with `az account set --subscription 97584fee-0207-41e6-b614-a4692178600c` if needed. Terraform pins the subscription ID in the provider configuration; CI uses the same ID (ADR 0011).
 
 ## Target architecture (end state, not day one)
 
