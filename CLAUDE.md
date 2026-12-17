@@ -14,7 +14,7 @@ It is a product in its own right, not a module of another system.
 
 ## Current state and focus
 
-- The repository is at the very start: only `README.md` and this file exist.
+- The folder structure exists (see Repository layout); no code yet.
 - **Current focus: Stage 1, Document Processing MVP** (see Roadmap).
 - Build, test and run commands are **TBD**. Do not invent them; add them here once the solution exists.
 
@@ -67,34 +67,44 @@ Every stage ends with working functionality.
 5. **Security and observability.** Managed Identity, Key Vault, App Configuration, OpenTelemetry, Application Insights, Log Analytics and KQL.
    *Done when:* production-grade access control and full diagnostics.
 
-## Planned repository layout
+## Repository layout: what goes where
 
-Create folders as they are needed; do not scaffold empty projects ahead of time.
+The top-level folders exist; each has a README describing its contents. .NET projects are created when their stage starts, not ahead of time.
 
 ```
-src/
-  DocumentIntelligence.Api/
-  DocumentIntelligence.Application/
-  DocumentIntelligence.Domain/
-  DocumentIntelligence.Infrastructure/
-  DocumentIntelligence.Worker.Ocr/
-  DocumentIntelligence.Worker.Ai/
-  DocumentIntelligence.Worker.Indexing/
-  DocumentIntelligence.Functions/
+src/                         production code, one folder per .NET project
+  DocumentIntelligence.Api/            public REST API (upload, status, text, search, analysis)
+  DocumentIntelligence.Application/    use cases, commands/queries, ports (interfaces)
+  DocumentIntelligence.Domain/         entities, value objects, domain events; no dependencies
+  DocumentIntelligence.Infrastructure/ adapters: PostgreSQL, Blob, Service Bus, OCR engines, LLMs
+  DocumentIntelligence.Worker.Ocr/     OCR worker (stage 1)
+  DocumentIntelligence.Worker.Ai/      classification, extraction, embeddings (stage 3)
+  DocumentIntelligence.Worker.Indexing/ full-text and vector indexing (stage 3)
+  DocumentIntelligence.Functions/      Azure Functions, Event Grid / Blob triggers (stage 2)
 tests/
-  UnitTests/
-  IntegrationTests/
-  ArchitectureTests/
+  UnitTests/                 domain and application logic, no I/O
+  IntegrationTests/          API and adapters against Docker Compose services
+  ArchitectureTests/         layer-boundary rules
 infrastructure/
-  terraform/
-  docker/
-  kubernetes/
+  terraform/                 Azure resources as code
+  docker/                    Dockerfiles for API and workers
+  kubernetes/                AKS manifests (stage 4, lab only)
 docs/
-  architecture/
-  decisions/      # ADRs
-  ai-200/         # learning notes mapped to features
-docker-compose.yml
+  requirements/              what the platform must do: features, client needs, acceptance criteria, NFRs
+  design/                    how it is built: SAD, diagrams, API contracts, data model, events
+  adr/                       Architecture Decision Records, NNNN-short-title.md
+  plans/                     implementation plans per stage or feature, written before the work
+  deploy/                    Azure setup, environments, runbooks, cost notes
+  business/                  positioning, clients, offer, pricing
+  ai-200/                    AI-200 learning backlog, skills mapped to features
+docker-compose.yml           local dev stack (added with the first runnable service)
 ```
+
+Where to put new material:
+- A new requirement or change in scope: `docs/requirements/`, then update `docs/design/` if the design changes.
+- A choice between alternatives (engine, store, hosting, pattern): an ADR in `docs/adr/`.
+- Before a stage or a larger feature: a plan in `docs/plans/`.
+- Anything about provisioning or running in Azure: `docs/deploy/` and `infrastructure/`.
 
 Dependency direction: `Api` / workers → `Application` → `Domain`; `Infrastructure` implements `Application` abstractions. `Domain` references nothing else. Engine-specific code (Tesseract, Azure Document Intelligence, LLM providers) lives in `Infrastructure` behind interfaces.
 
@@ -135,7 +145,7 @@ AI-200 also expects basic Python; that is learned separately and stays out of th
 ## Conventions
 
 - Never push to `main`. Work on a branch and open a pull request.
-- Record significant architecture decisions as ADRs in `docs/decisions/`.
+- Record significant architecture decisions as ADRs in `docs/adr/`.
 - Add tests with behavior changes: unit tests for domain/application logic, integration tests against Docker Compose services, architecture tests to enforce layer boundaries.
 - Message handlers must be idempotent; assume at-least-once delivery.
 - No secrets in the repo. Use user secrets / environment variables locally, Key Vault and Managed Identity in Azure.
