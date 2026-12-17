@@ -125,6 +125,8 @@ Processing is asynchronous. A webhook to notify clients when processing complete
 
 Do not provision Azure services before their stage needs them.
 
+When choosing a service or SKU, pick the **cheapest option that is still sufficient to work**: free tiers first (Azure SQL Database free tier, Document Intelligence F0, Container Apps consumption plan, Functions Flex Consumption), then Basic/Standard or consumption/serverless pricing. Go higher only when a measured limit or a required feature forces it, and note the reason (in an ADR for anything non-trivial). In Terraform, make the SKU a variable with the cheap value as the default.
+
 | Service | When |
 |---|---|
 | Blob Storage, Azure SQL Database (free tier) | From the start |
