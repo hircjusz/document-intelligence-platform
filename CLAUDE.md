@@ -20,7 +20,9 @@ It is a product in its own right, not a module of another system.
 
 ## Tech rules
 
-- **C# / .NET 10 only.** ASP.NET Core for the API, .NET Worker Services for background processing, Azure Functions (.NET isolated) where serverless fits. No Python in this repo.
+- **Backend: C# / .NET 10 only.** ASP.NET Core for the API, .NET Worker Services for background processing, Azure Functions (.NET isolated) where serverless fits. No Python in this repo.
+- **Frontend: React + TypeScript + Tailwind CSS** (Vite build), hosted on **Azure Static Web Apps (Free plan)**. A simple admin panel: sign in, upload documents, see their processing status and extracted text, search. It is just another API client: it calls the public API like the CRM does, with no private endpoints.
+- **Auth:** users sign in with Microsoft Entra ID (MSAL in React). The SPA calls the Container Apps API directly with a bearer token; the API validates JWTs and allows the SPA origin via CORS. Do not rely on Static Web Apps built-in auth or a linked backend: linking a Container App to Static Web Apps needs the Standard plan. External clients (CRM) use the same token-based auth (client credentials).
 - **Azure SQL Database (free tier)** is the primary store: metadata, OCR text, full-text search, and later the native `vector` type for embeddings. No PostgreSQL. EF Core with the SQL Server provider.
 - The free tier is serverless General Purpose with a monthly allowance (100,000 vCore seconds, 32 GB data per database) and pauses when it runs out. Open connections stop auto-pause and burn vCore seconds, so do not keep the app connected to Azure SQL when idle; develop against the local container.
 - Infrastructure as code: Terraform. CI/CD: GitHub Actions.
@@ -31,7 +33,8 @@ It is a product in its own right, not a module of another system.
 ## Target architecture (end state, not day one)
 
 ```
-Clients (CRM, ...) ──► Document Intelligence API (ASP.NET Core, .NET 10)
+Web panel (React, Static Web Apps) ─┐
+Clients (CRM, ...) ─────────────────┴─► Document Intelligence API (ASP.NET Core, .NET 10)
                          upload · metadata · processing requests
                          search · results · extracted data · AI summaries
                               │
@@ -58,8 +61,8 @@ Start as a **modular monolith** in code, deployed as two container apps: the API
 
 Every stage ends with working functionality.
 
-1. **Document Processing MVP** (current). .NET 10 Web API and OCR worker hosted on Azure Container Apps, Blob Storage, Azure SQL Database, Service Bus, background worker, Tesseract / Azure Document Intelligence, full-text search.
-   *Done when:* you upload a PDF and can search for any phrase in its content.
+1. **Document Processing MVP** (current). React admin panel on Static Web Apps with Entra ID sign-in, .NET 10 Web API and OCR worker hosted on Azure Container Apps, Blob Storage, Azure SQL Database, Service Bus, background worker, Tesseract / Azure Document Intelligence, full-text search.
+   *Done when:* a signed-in user uploads a PDF in the panel and can search for any phrase in its content.
 2. **Event-driven architecture.** Event Grid, Azure Functions, Service Bus topics/subscriptions, dead-letter queue, retry policies, idempotency.
    *Done when:* processing survives failures and heavy load.
 3. **AI and RAG.** Embeddings, Azure SQL vector search, Cosmos DB for NoSQL, Change Feed Processor, Azure Managed Redis, semantic search, RAG with metadata filtering.
@@ -76,6 +79,7 @@ The top-level folders exist; each has a README describing its contents. .NET pro
 ```
 src/                         production code, one folder per .NET project
   DocumentIntelligence.Api/            public REST API (upload, status, text, search, analysis)
+  DocumentIntelligence.Web/            React + TypeScript + Tailwind admin panel (Static Web Apps)
   DocumentIntelligence.Application/    use cases, commands/queries, ports (interfaces)
   DocumentIntelligence.Domain/         entities, value objects, domain events; no dependencies
   DocumentIntelligence.Infrastructure/ adapters: Azure SQL, Blob, Service Bus, OCR engines, LLMs
@@ -136,6 +140,8 @@ When choosing a service or SKU, pick the **cheapest option that is still suffici
 | Service Bus | Stage 2 in Azure (emulator locally for the MVP) |
 | Cosmos DB, Azure Managed Redis | Stage 3 |
 | Container Apps (Consumption, scale to zero) | Stage 1 |
+| Static Web Apps (Free plan) | Stage 1 |
+| Microsoft Entra ID app registrations | Stage 1 (free) |
 | Container registry | Stage 1: GitHub Container Registry (free) or ACR Basic |
 | AKS | Lab exercises only |
 | Key Vault | Stage 5 |
