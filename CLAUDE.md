@@ -8,7 +8,7 @@ Guidance for Claude (and other contributors) working in this repository.
 
 It is a product in its own right, not a module of another system.
 
-- The CRM is **one client** of the platform. Others may follow (accounting: invoices; HR: contracts; legal: court filings and rulings).
+- The CRM is a **future client** of the platform: its integration comes later and is not part of Stage 1, where the only client is the platform's own web panel. Others may follow (accounting: invoices; HR: contracts; legal: court filings and rulings).
 - Clients know **only the public API**. They must never depend on which OCR engine (Tesseract, Azure Document Intelligence, anything else) or which AI model runs underneath.
 - The repo is also a hands-on learning vehicle for the Microsoft **AI-200** exam. Infrastructure is added when a product feature needs it, never just to tick an exercise.
 
