@@ -26,6 +26,8 @@ Users sign in to the panel; later, service clients (CRM) call the API without a 
 | SWA built-in auth, API trusts a forwarded header | Insecure without the linked-backend trust boundary. |
 | Own username/password store | Security burden, no benefit; Entra ID is free. |
 | Work/school accounts only | Contradicts the accepted login screen; excludes individual users named in PRODUCT.md. |
+| Azure AD B2C | No longer sold to new customers since 1 May 2025. |
+| Microsoft Entra External ID (external tenant) | B2C's successor: self-service sign-up with email or social accounts, app roles instead of an allowlist, core offer free up to 50,000 monthly active users. Not needed while the panel serves the owner and a few invited users; adds a second tenant, and client credentials (future CRM) in an external tenant need a paid M2M add-on. Revisit when the panel opens to self-registering customers; MSAL and `Microsoft.Identity.Web` stay, only authority and registrations change. |
 
 ## Consequences
 
