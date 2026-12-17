@@ -1,0 +1,58 @@
+# AI-200 learning backlog
+
+Exam: **AI-200, Developing AI Cloud Solutions on Azure** ([study guide](https://learn.microsoft.com/credentials/certifications/resources/study-guides/ai-200)). Skill areas as listed on the study guide when this file was written (December 2026); check the guide for changes before planning a study block.
+
+Rule: a skill is practised through a product feature of this platform when one needs it. Skills the product does not need are practised in a **lab**: a short, separate exercise, created and torn down, with notes here. Python is learned separately and stays out of this repo.
+
+Status: `todo`, `doing`, `done`.
+
+## 1. Develop containerized solutions on Azure
+
+| Skill | How it is practised | Stage | Status |
+|---|---|---|---|
+| Build, store, version and manage images in Azure Container Registry | Move images from GHCR to ACR (ADR 0009) | 4 | todo |
+| Build and run images with ACR Tasks | CI builds in Azure with ACR Tasks | 4 | todo |
+| Deploy containers to App Service (env vars and secrets) | Lab: run the API image on App Service | 4 (lab) | todo |
+| Deploy to Azure Container Apps, environment configuration, revisions | API and OCR worker hosting (ADR 0004); revisions and traffic splitting in Stage 4 | 1, 4 | todo |
+| Event-driven scaling with KEDA in Container Apps | Worker scales on queue length | 1, 4 | todo |
+| Deploy and manage apps on AKS with manifest files | Lab: same images on AKS (`infrastructure/kubernetes/`) | 4 (lab) | todo |
+| Monitor and troubleshoot AKS and Container Apps (logs, events, connectivity) | Container Apps log streams and system logs during Stage 1 deployment; AKS lab | 1, 4 | todo |
+
+## 2. Develop AI solutions by using Azure data management services
+
+| Skill | How it is practised | Stage | Status |
+|---|---|---|---|
+| Cosmos DB for NoSQL: SDK, queries | Processing timeline / audit store | 3 | todo |
+| Cosmos DB: indexing policies, consistency, RU optimisation | Tune the timeline container | 3 | todo |
+| Cosmos DB: embeddings and vector similarity search | Lab or comparison against Azure SQL vector | 3 | todo |
+| Cosmos DB: change feed processor | Indexing worker consumes the timeline change feed | 3 | todo |
+| Azure Database for PostgreSQL (SDK, schema, indexing, pgvector, RAG, connection optimisation) | **Lab only.** The product uses Azure SQL (ADR 0003); the same RAG feature is rebuilt in a throwaway PostgreSQL + pgvector lab to cover the exam. Concepts map to Azure SQL `vector` work in Stage 3. | 3 (lab) | todo |
+| Azure Managed Redis: caching, expiration, invalidation | Cache hot search results | 3 | todo |
+| Azure Managed Redis: vector indexing | Lab: vector index experiment | 3 (lab) | todo |
+
+## 3. Connect to and consume Azure services
+
+| Skill | How it is practised | Stage | Status |
+|---|---|---|---|
+| Service Bus: queues, messages | API → OCR worker queue (emulator locally) | 1 | todo |
+| Service Bus: topics, subscriptions, dead-letter queue | Event-driven pipeline | 2 | todo |
+| Event Grid: filters, custom events, retries | Blob events and processing milestones | 2 | todo |
+| Azure Functions: triggers and bindings, serverless APIs | Webhook delivery, DLQ alerts | 2 | todo |
+| Azure Functions: configure and deploy function apps | Flex Consumption deployment via Terraform and Actions | 2 | todo |
+
+## 4. Secure, monitor and troubleshoot Azure solutions
+
+| Skill | How it is practised | Stage | Status |
+|---|---|---|---|
+| Key Vault: secrets, rotation, retrieval | Replace Container Apps secrets | 5 | todo |
+| App Configuration | Feature flags, OCR engine selection | 5 | todo |
+| OpenTelemetry SDKs, distributed tracing | Trace upload → queue → worker → search | 5 (basic App Insights in 1) | todo |
+| KQL for logs and metrics | Saved queries and workbook for processing latency and failures | 5 | todo |
+
+## Also used (supporting, not exam headings)
+
+- Blob Storage SDK (Stage 1), Microsoft Entra ID app registrations and MSAL (Stage 1), Azure Document Intelligence SDK (Stage 1, task 15), Terraform and GitHub Actions (all stages).
+
+## Notes
+
+Notes from each exercise go in this folder, one file per topic (for example `keda-service-bus-scaling.md`), linked from the table above when written.

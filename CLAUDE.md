@@ -16,6 +16,7 @@ It is a product in its own right, not a module of another system.
 
 - The folder structure exists (see Repository layout); no code yet.
 - **Current focus: Stage 1, Document Processing MVP** (see Roadmap).
+- Stage 1 plan: `docs/plans/stage-1-mvp.md`; requirements: `docs/requirements/`; decisions: `docs/adr/`; AI-200 backlog: `docs/ai-200/learning-backlog.md`.
 - Build, test and run commands are **TBD**. Do not invent them; add them here once the solution exists.
 
 ## Tech rules
