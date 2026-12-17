@@ -64,7 +64,7 @@ Every stage ends with working functionality.
 
 1. **Document Processing MVP** (current). React admin panel on Static Web Apps with Entra ID sign-in, .NET 10 Web API and OCR worker hosted on Azure Container Apps, Blob Storage, Azure SQL Database, Service Bus, background worker, Tesseract / Azure Document Intelligence, full-text search.
    *Done when:* a signed-in user uploads a PDF in the panel and can search for any phrase in its content.
-2. **Event-driven architecture.** Event Grid, Azure Functions, Service Bus topics/subscriptions, dead-letter queue, retry policies, idempotency.
+2. **Event-driven architecture.** Event Grid, Azure Functions, Service Bus queues per consumer (Basic tier; topics/subscriptions as a Standard lab, ADR 0010), dead-letter queue, retry policies, idempotency.
    *Done when:* processing survives failures and heavy load.
 3. **AI and RAG.** Embeddings, Azure SQL vector search, Cosmos DB for NoSQL, Change Feed Processor, Azure Managed Redis, semantic search, RAG with metadata filtering.
    *Done when:* you ask about document content and get an answer citing source pages.
@@ -138,7 +138,7 @@ When choosing a service or SKU, pick the **cheapest option that is still suffici
 | Blob Storage, Azure SQL Database (free tier) | From the start |
 | Application Insights | Already in the MVP |
 | Azure Document Intelligence | As needed |
-| Service Bus | Stage 1: Basic tier queue (ADR 0010), emulator locally; Stage 2: Standard for topics |
+| Service Bus | Basic tier from Stage 1, queues only (ADR 0010); emulator locally. Topics and other Standard features only in a short lab |
 | Cosmos DB, Azure Managed Redis | Stage 3 |
 | Container Apps (Consumption, scale to zero) | Stage 1 |
 | Static Web Apps (Free plan) | Stage 1 |

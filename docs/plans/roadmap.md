@@ -20,7 +20,8 @@ Detailed tasks: [stage-1-mvp.md](stage-1-mvp.md). Requirements: [`docs/requireme
 
 **Done when:** processing survives failures and heavy load.
 
-- Service Bus in Azure with **topics and subscriptions** (`DocumentUploaded`, `OcrRequested`, `OcrCompleted`), dead-letter queue handling and a replay tool in the panel or CLI.
+- Service Bus stays on **Basic** (ADR 0010): one queue per consumer instead of topics, fan-out by the outbox or by Event Grid delivering to several queues; dead-letter queue handling and a replay tool in the panel or CLI.
+- **Topics, subscriptions, filters, sessions and duplicate detection** in a time-boxed lab on a temporary Standard namespace, deleted the same day.
 - **Event Grid**: Blob `BlobCreated` events, custom events for processing milestones; filters and retry policies.
 - **Azure Functions** (.NET isolated, Flex Consumption) for event glue, for example webhook delivery to clients and dead-letter alerts.
 - Webhook for clients when processing completes (signed payloads, retries).

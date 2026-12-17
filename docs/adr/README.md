@@ -15,4 +15,4 @@ Status values: Proposed, Accepted, Superseded by NNNN, Deprecated.
 | [0007](0007-cheapest-sufficient-azure-sku.md) | Always pick the cheapest Azure service or SKU that is still sufficient | Accepted |
 | [0008](0008-ocr-engine-behind-an-interface.md) | OCR engine behind an interface: Tesseract first, Document Intelligence second | Accepted |
 | [0009](0009-container-registry-ghcr-then-acr.md) | Container registry: GHCR first, ACR from Stage 4 | Proposed |
-| [0010](0010-service-bus-basic-queue-in-stage-1.md) | Service Bus Basic queue in Azure from Stage 1 | Accepted |
+| [0010](0010-service-bus-basic-queue-in-stage-1.md) | Service Bus Basic as the message broker (queues only) | Accepted |

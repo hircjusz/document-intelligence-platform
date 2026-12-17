@@ -10,7 +10,7 @@
 
 | # | Question | Recommendation | Needed by |
 |---|---|---|---|
-| Q-A | Which queue does the worker use **in Azure** in Stage 1? | **Decided:** Service Bus Basic from Stage 1 ([ADR 0010](../adr/0010-service-bus-basic-queue-in-stage-1.md)). | Task 13 |
+| Q-A | Which queue does the worker use **in Azure** in Stage 1? | **Decided:** Service Bus Basic from Stage 1 and beyond, queues only ([ADR 0010](../adr/0010-service-bus-basic-queue-in-stage-1.md)). | Task 13 |
 | Q-B | ADR 0009 (GHCR first, ACR from Stage 4) is Proposed. | Accept. | Task 12 |
 | Q-C | UI language (requirements Q1). | English UI for Stage 1. | Task 10 |
 | Q-D | Allowlist management (requirements Q2). | Configuration only. | Task 9 |

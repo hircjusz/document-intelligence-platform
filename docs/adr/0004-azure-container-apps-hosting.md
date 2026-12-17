@@ -30,5 +30,5 @@ The Container Apps Consumption plan bills per second of vCPU and memory, scales 
 ## Consequences
 
 - Idle cost is zero; first request after idle has a cold start of a few seconds. Acceptable for an admin panel; the panel shows a loading state.
-- The worker's scale rule needs a queue that KEDA can read in Azure. CLAUDE.md places Service Bus in Azure at Stage 2 (emulator locally for the MVP); deploying the worker in Stage 1 forces an earlier choice. Resolved in ADR 0010: a Service Bus **Basic** queue from Stage 1.
+- The worker's scale rule needs a queue that KEDA can read in Azure. CLAUDE.md places Service Bus in Azure at Stage 2 (emulator locally for the MVP); deploying the worker in Stage 1 forces an earlier choice. Resolved in ADR 0010: Service Bus **Basic** from Stage 1.
 - Upload of files up to 50 MB goes through the API; the request body limit must be raised from the Kestrel default (about 30 MB) and the API must stream to Blob rather than buffer.

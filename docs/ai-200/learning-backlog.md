@@ -35,7 +35,8 @@ Status: `todo`, `doing`, `done`.
 | Skill | How it is practised | Stage | Status |
 |---|---|---|---|
 | Service Bus: queues, messages | API → OCR worker queue (emulator locally) | 1 | todo |
-| Service Bus: topics, subscriptions, dead-letter queue | Event-driven pipeline | 2 | todo |
+| Service Bus: dead-letter queue, retries | Event-driven pipeline on Basic queues (ADR 0010) | 2 | todo |
+| Service Bus: topics, subscriptions, filters, sessions, duplicate detection | Lab on a temporary Standard namespace, deleted the same day (ADR 0010) | 2 (lab) | todo |
 | Event Grid: filters, custom events, retries | Blob events and processing milestones | 2 | todo |
 | Azure Functions: triggers and bindings, serverless APIs | Webhook delivery, DLQ alerts | 2 | todo |
 | Azure Functions: configure and deploy function apps | Flex Consumption deployment via Terraform and Actions | 2 | todo |
