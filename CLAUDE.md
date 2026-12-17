@@ -25,6 +25,7 @@ It is a product in its own right, not a module of another system.
 - The free tier is serverless General Purpose with a monthly allowance (100,000 vCore seconds, 32 GB data per database) and pauses when it runs out. Open connections stop auto-pause and burn vCore seconds, so do not keep the app connected to Azure SQL when idle; develop against the local container.
 - Infrastructure as code: Terraform. CI/CD: GitHub Actions.
 - Local development runs on **Docker Compose** (SQL Server 2025 container with full-text search, Azurite for Blob, Service Bus emulator, etc.). Azure resources are created only for a concrete exercise or deployment and torn down afterwards.
+- **Hosting: Azure Container Apps from Stage 1.** The API and every worker run as separate container apps in one Container Apps environment on the Consumption profile. The API has HTTP ingress; workers have no ingress and scale on queue length (KEDA scale rule for Service Bus), with min replicas = 0 so idle apps cost nothing. Each app gets its own Dockerfile in `infrastructure/docker/`.
 - When using an Azure SDK or .NET API, check the current Microsoft Learn docs rather than relying on memory.
 
 ## Target architecture (end state, not day one)
@@ -51,19 +52,19 @@ Clients (CRM, ...) ──► Document Intelligence API (ASP.NET Core, .NET 10)
                  Azure AI Search / Azure SQL vector: semantic and vector search
 ```
 
-Start as a **modular monolith**: the API plus one worker. Split components into separate deployables only when there is a reason to.
+Start as a **modular monolith** in code, deployed as two container apps: the API and the OCR worker. Split further components into separate deployables only when there is a reason to.
 
 ## Roadmap
 
 Every stage ends with working functionality.
 
-1. **Document Processing MVP** (current). .NET 10 Web API, Blob Storage, Azure SQL Database, Service Bus, background worker, Tesseract / Azure Document Intelligence, full-text search.
+1. **Document Processing MVP** (current). .NET 10 Web API and OCR worker hosted on Azure Container Apps, Blob Storage, Azure SQL Database, Service Bus, background worker, Tesseract / Azure Document Intelligence, full-text search.
    *Done when:* you upload a PDF and can search for any phrase in its content.
 2. **Event-driven architecture.** Event Grid, Azure Functions, Service Bus topics/subscriptions, dead-letter queue, retry policies, idempotency.
    *Done when:* processing survives failures and heavy load.
 3. **AI and RAG.** Embeddings, Azure SQL vector search, Cosmos DB for NoSQL, Change Feed Processor, Azure Managed Redis, semantic search, RAG with metadata filtering.
    *Done when:* you ask about document content and get an answer citing source pages.
-4. **Containerization and scaling.** Docker, Azure Container Registry, ACR Tasks, Azure Container Apps, KEDA, revisions, AKS and Kubernetes manifests.
+4. **Scaling and container platform depth.** ACR Tasks, KEDA tuning, revisions and traffic splitting, Container Apps jobs, AKS and Kubernetes manifests (lab). Basic Container Apps hosting already exists from Stage 1.
    *Done when:* document processing scales automatically.
 5. **Security and observability.** Managed Identity, Key Vault, App Configuration, OpenTelemetry, Application Insights, Log Analytics and KQL.
    *Done when:* production-grade access control and full diagnostics.
@@ -134,7 +135,8 @@ When choosing a service or SKU, pick the **cheapest option that is still suffici
 | Azure Document Intelligence | As needed |
 | Service Bus | Stage 2 in Azure (emulator locally for the MVP) |
 | Cosmos DB, Azure Managed Redis | Stage 3 |
-| Container Apps | Stage 4 |
+| Container Apps (Consumption, scale to zero) | Stage 1 |
+| Container registry | Stage 1: GitHub Container Registry (free) or ACR Basic |
 | AKS | Lab exercises only |
 | Key Vault | Stage 5 |
 
