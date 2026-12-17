@@ -1,0 +1,163 @@
+# CLAUDE.md
+
+Guidance for Claude (and other contributors) working in this repository.
+
+## What this is
+
+**Document Intelligence Platform**: a standalone, cloud-native platform that ingests PDFs and images, runs OCR, recognizes structure, classifies documents, extracts structured data, indexes content and exposes the results through an API.
+
+It is a product in its own right, not a module of another system.
+
+- The CRM is a **future client** of the platform: its integration comes later and is not part of Stage 1, where the only client is the platform's own web panel. Others may follow (accounting: invoices; HR: contracts; legal: court filings and rulings).
+- Clients know **only the public API**. They must never depend on which OCR engine (Tesseract, Azure Document Intelligence, anything else) or which AI model runs underneath.
+- The repo is also a hands-on learning vehicle for the Microsoft **AI-200** exam. Infrastructure is added when a product feature needs it, never just to tick an exercise.
+
+## Current state and focus
+
+- The folder structure exists (see Repository layout); no code yet.
+- **Current focus: Stage 1, Document Processing MVP** (see Roadmap).
+- Build, test and run commands are **TBD**. Do not invent them; add them here once the solution exists.
+
+## Tech rules
+
+- **Backend: C# / .NET 10 only.** ASP.NET Core for the API, .NET Worker Services for background processing, Azure Functions (.NET isolated) where serverless fits. No Python in this repo.
+- **Frontend: React + TypeScript + Tailwind CSS** (Vite build), hosted on **Azure Static Web Apps (Free plan)**. A simple admin panel: sign in, upload documents, see their processing status and extracted text, search. It is just another API client: it calls the public API like the CRM does, with no private endpoints.
+- **Auth:** users sign in with Microsoft Entra ID (MSAL in React). The SPA calls the Container Apps API directly with a bearer token; the API validates JWTs and allows the SPA origin via CORS. Do not rely on Static Web Apps built-in auth or a linked backend: linking a Container App to Static Web Apps needs the Standard plan. External clients (CRM) use the same token-based auth (client credentials).
+- **Azure SQL Database (free tier)** is the primary store: metadata, OCR text, full-text search, and later the native `vector` type for embeddings. No PostgreSQL. EF Core with the SQL Server provider.
+- The free tier is serverless General Purpose with a monthly allowance (100,000 vCore seconds, 32 GB data per database) and pauses when it runs out. Open connections stop auto-pause and burn vCore seconds, so do not keep the app connected to Azure SQL when idle; develop against the local container.
+- Infrastructure as code: Terraform. CI/CD: GitHub Actions.
+- Local development runs on **Docker Compose** (SQL Server 2025 container with full-text search, Azurite for Blob, Service Bus emulator, etc.). Azure resources are created only for a concrete exercise or deployment and torn down afterwards.
+- **Hosting: Azure Container Apps from Stage 1.** The API and every worker run as separate container apps in one Container Apps environment on the Consumption profile. The API has HTTP ingress; workers have no ingress and scale on queue length (KEDA scale rule for Service Bus), with min replicas = 0 so idle apps cost nothing. Each app gets its own Dockerfile in `infrastructure/docker/`.
+- When using an Azure SDK or .NET API, check the current Microsoft Learn docs rather than relying on memory.
+
+## Target architecture (end state, not day one)
+
+```
+Web panel (React, Static Web Apps) ─┐
+Clients (CRM, ...) ─────────────────┴─► Document Intelligence API (ASP.NET Core, .NET 10)
+                         upload · metadata · processing requests
+                         search · results · extracted data · AI summaries
+                              │
+          ┌───────────────────┼─────────────────────────┐
+          ▼                   ▼                         ▼
+   Azure Blob Storage   Azure Service Bus         Azure SQL Database
+   originals,           DocumentUploaded,         metadata, OCR text, FTS
+   processed files      OCRRequested,
+                        AnalysisRequested
+                              │
+                              ▼
+                 Processing workers (.NET)
+                 - OCR worker: Tesseract / Azure Document Intelligence
+                 - AI worker: Azure AI / LLM (classification, extraction)
+                 - Indexing worker
+                              │
+                              ▼
+                 Azure AI Search / Azure SQL vector: semantic and vector search
+```
+
+Start as a **modular monolith** in code, deployed as two container apps: the API and the OCR worker. Split further components into separate deployables only when there is a reason to.
+
+## Roadmap
+
+Every stage ends with working functionality.
+
+1. **Document Processing MVP** (current). React admin panel on Static Web Apps with Entra ID sign-in, .NET 10 Web API and OCR worker hosted on Azure Container Apps, Blob Storage, Azure SQL Database, Service Bus, background worker, Tesseract / Azure Document Intelligence, full-text search.
+   *Done when:* a signed-in user uploads a PDF in the panel and can search for any phrase in its content.
+2. **Event-driven architecture.** Event Grid, Azure Functions, Service Bus topics/subscriptions, dead-letter queue, retry policies, idempotency.
+   *Done when:* processing survives failures and heavy load.
+3. **AI and RAG.** Embeddings, Azure SQL vector search, Cosmos DB for NoSQL, Change Feed Processor, Azure Managed Redis, semantic search, RAG with metadata filtering.
+   *Done when:* you ask about document content and get an answer citing source pages.
+4. **Scaling and container platform depth.** ACR Tasks, KEDA tuning, revisions and traffic splitting, Container Apps jobs, AKS and Kubernetes manifests (lab). Basic Container Apps hosting already exists from Stage 1.
+   *Done when:* document processing scales automatically.
+5. **Security and observability.** Managed Identity, Key Vault, App Configuration, OpenTelemetry, Application Insights, Log Analytics and KQL.
+   *Done when:* production-grade access control and full diagnostics.
+
+## Repository layout: what goes where
+
+The top-level folders exist; each has a README describing its contents. .NET projects are created when their stage starts, not ahead of time.
+
+```
+src/                         production code, one folder per .NET project
+  DocumentIntelligence.Api/            public REST API (upload, status, text, search, analysis)
+  DocumentIntelligence.Web/            React + TypeScript + Tailwind admin panel (Static Web Apps)
+  DocumentIntelligence.Application/    use cases, commands/queries, ports (interfaces)
+  DocumentIntelligence.Domain/         entities, value objects, domain events; no dependencies
+  DocumentIntelligence.Infrastructure/ adapters: Azure SQL, Blob, Service Bus, OCR engines, LLMs
+  DocumentIntelligence.Worker.Ocr/     OCR worker (stage 1)
+  DocumentIntelligence.Worker.Ai/      classification, extraction, embeddings (stage 3)
+  DocumentIntelligence.Worker.Indexing/ full-text and vector indexing (stage 3)
+  DocumentIntelligence.Functions/      Azure Functions, Event Grid / Blob triggers (stage 2)
+tests/
+  UnitTests/                 domain and application logic, no I/O
+  IntegrationTests/          API and adapters against Docker Compose services
+  ArchitectureTests/         layer-boundary rules
+infrastructure/
+  terraform/                 Azure resources as code
+  docker/                    Dockerfiles for API and workers
+  kubernetes/                AKS manifests (stage 4, lab only)
+docs/
+  requirements/              what the platform must do: features, client needs, acceptance criteria, NFRs
+  design/                    how it is built: SAD, diagrams, API contracts, data model, events
+  adr/                       Architecture Decision Records, NNNN-short-title.md
+  plans/                     implementation plans per stage or feature, written before the work
+  deploy/                    Azure setup, environments, runbooks, cost notes
+  business/                  positioning, clients, offer, pricing
+  ai-200/                    AI-200 learning backlog, skills mapped to features
+docker-compose.yml           local dev stack (added with the first runnable service)
+```
+
+Where to put new material:
+- A new requirement or change in scope: `docs/requirements/`, then update `docs/design/` if the design changes.
+- A choice between alternatives (engine, store, hosting, pattern): an ADR in `docs/adr/`.
+- Before a stage or a larger feature: a plan in `docs/plans/`.
+- Anything about provisioning or running in Azure: `docs/deploy/` and `infrastructure/`.
+
+Dependency direction: `Api` / workers → `Application` → `Domain`; `Infrastructure` implements `Application` abstractions. `Domain` references nothing else. Engine-specific code (Tesseract, Azure Document Intelligence, LLM providers) lives in `Infrastructure` behind interfaces.
+
+## API contract (sketch)
+
+```
+POST /api/documents                 -> 202 { "documentId": "<uuid>", "status": "Queued" }
+GET  /api/documents/{id}/status
+GET  /api/documents/{id}/text
+GET  /api/documents/{id}/search
+GET  /api/documents/{id}/analysis
+```
+
+Processing is asynchronous. A webhook to notify clients when processing completes is planned. Responses must not leak engine-specific details. Treat the API as a public contract: version breaking changes.
+
+## Cost rules
+
+Do not provision Azure services before their stage needs them.
+
+When choosing a service or SKU, pick the **cheapest option that is still sufficient to work**: free tiers first (Azure SQL Database free tier, Document Intelligence F0, Container Apps consumption plan, Functions Flex Consumption), then Basic/Standard or consumption/serverless pricing. Go higher only when a measured limit or a required feature forces it, and note the reason (in an ADR for anything non-trivial). In Terraform, make the SKU a variable with the cheap value as the default.
+
+| Service | When |
+|---|---|
+| Blob Storage, Azure SQL Database (free tier) | From the start |
+| Application Insights | Already in the MVP |
+| Azure Document Intelligence | As needed |
+| Service Bus | Stage 2 in Azure (emulator locally for the MVP) |
+| Cosmos DB, Azure Managed Redis | Stage 3 |
+| Container Apps (Consumption, scale to zero) | Stage 1 |
+| Static Web Apps (Free plan) | Stage 1 |
+| Microsoft Entra ID app registrations | Stage 1 (free) |
+| Container registry | Stage 1: GitHub Container Registry (free) or ACR Basic |
+| AKS | Lab exercises only |
+| Key Vault | Stage 5 |
+
+## Two backlogs
+
+- **Product backlog**: platform features.
+- **AI-200 learning backlog**: exam skills practised while building those features (ACR, Container Apps, KEDA, AKS, Cosmos DB + Change Feed, vector search, Redis, Service Bus, Event Grid, Functions, Key Vault, App Configuration, OpenTelemetry, KQL). Notes go in `docs/ai-200/`.
+
+AI-200 also expects basic Python; that is learned separately and stays out of this repo.
+
+## Conventions
+
+- Never push to `main`. Work on a branch and open a pull request.
+- Record significant architecture decisions as ADRs in `docs/adr/`.
+- Add tests with behavior changes: unit tests for domain/application logic, integration tests against Docker Compose services, architecture tests to enforce layer boundaries.
+- Message handlers must be idempotent; assume at-least-once delivery.
+- No secrets in the repo. Use user secrets / environment variables locally, Key Vault and Managed Identity in Azure.
+- Repo files are written in English.
