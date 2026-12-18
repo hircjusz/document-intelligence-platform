@@ -133,6 +133,9 @@ Build in `src/DocumentIntelligence.Web/` (Vite, React, TypeScript, Tailwind), us
 ### 12. Registry and build pipeline
 
 - GitHub Actions builds and pushes images to GHCR tagged with the commit SHA on merge to `main`. [ADR 0009]
+- Delivered: `.github/workflows/images.yml` pushes `api`, `worker-ocr` and `migrations` with `sha-<full SHA>` and `main` tags (plus version tags for `v*` git tags), with provenance and SBOM; see [docs/deploy/container-images.md](../deploy/container-images.md).
+
+**Done when:** a merge to `main` that changes an image input leaves all three images in GHCR under its `sha-` tag.
 
 ### 13. Azure infrastructure (Terraform)
 

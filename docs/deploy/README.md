@@ -2,6 +2,8 @@
 
 Azure setup, environments, runbooks and cost notes.
 
+- [container-images.md](container-images.md): container images in GitHub Container Registry, tags and access.
+
 ## Azure subscription (mandatory)
 
 This project uses **one subscription only**:
