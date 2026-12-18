@@ -4,6 +4,7 @@ using DocumentIntelligence.Api.Documents;
 using DocumentIntelligence.Application.Documents;
 using DocumentIntelligence.Application.Documents.Processing;
 using DocumentIntelligence.Domain.Documents;
+using DocumentIntelligence.Infrastructure.Health;
 using DocumentIntelligence.Infrastructure.Persistence.Configurations;
 using DocumentIntelligence.IntegrationTests.Documents;
 using DocumentIntelligence.IntegrationTests.Persistence;
@@ -12,6 +13,7 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Hosting;
 
 namespace DocumentIntelligence.IntegrationTests.Processing;
@@ -73,6 +75,26 @@ public sealed class OcrWorkerAgainstLocalStackTests(SqlServerDatabase database) 
         using var client = _api!.CreateClient();
         var status = await client.GetFromJsonAsync<Dictionary<string, object>>($"/api/documents/{textPdf}/status", Cancellation);
         Assert.Equal("Completed", status!["status"].ToString());
+    }
+
+    [Fact]
+    public async Task The_worker_is_ready_once_it_receives_from_the_queue()
+    {
+        await StartAsync();
+        var health = _worker!.Services.GetRequiredService<HealthCheckService>();
+
+        // The consumer starts receiving shortly after the host has started.
+        var deadline = DateTimeOffset.UtcNow + TimeSpan.FromSeconds(30);
+        HealthReport report;
+        while ((report = await health.CheckHealthAsync(Cancellation)).Status != HealthStatus.Healthy && DateTimeOffset.UtcNow < deadline)
+        {
+            await Task.Delay(250, Cancellation);
+        }
+
+        Assert.Equal(HealthStatus.Healthy, report.Status);
+        Assert.Equal(
+            [HealthCheckNames.BlobStorage, HealthCheckNames.Database, HealthCheckNames.ProcessingQueue],
+            report.Entries.Keys.Order(StringComparer.Ordinal));
     }
 
     [Fact]

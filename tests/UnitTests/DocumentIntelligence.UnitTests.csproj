@@ -5,5 +5,7 @@
     <ProjectReference Include="..\..\src\DocumentIntelligence.Application\DocumentIntelligence.Application.csproj" />
     <!-- Configuration of the adapters only (ADR 0012); nothing here connects to a service. -->
     <ProjectReference Include="..\..\src\DocumentIntelligence.Infrastructure\DocumentIntelligence.Infrastructure.csproj" />
+    <!-- Telemetry settings only; nothing is exported. -->
+    <ProjectReference Include="..\..\src\DocumentIntelligence.ServiceDefaults\DocumentIntelligence.ServiceDefaults.csproj" />
   </ItemGroup>
 </Project>

@@ -55,7 +55,7 @@ Apply to every stage unless a row names one. IDs are referenced from plans and t
 | ID | Requirement |
 |---|---|
 | NFR-OPS-1 | Structured logs with a correlation ID that follows a document from upload through processing. |
-| NFR-OPS-2 | Application Insights receives API and worker telemetry from Stage 1 (sampling on, to stay in the free ingestion allowance). OpenTelemetry-first instrumentation and KQL dashboards come in Stage 5. |
+| NFR-OPS-2 | Application Insights receives API and worker telemetry from Stage 1 (sampling on, to stay in the free ingestion allowance), through the Microsoft OpenTelemetry Distro (ADR 0014). Custom metrics and KQL dashboards come in Stage 5. |
 | NFR-OPS-3 | Health probes for the API (liveness/readiness) and worker (readiness), with no dependency details exposed publicly. |
 | NFR-OPS-4 | The whole stack runs locally with `docker compose up` plus the documented commands; Azure is never required to develop. |
 | NFR-OPS-5 | Infrastructure is reproducible from Terraform; an Azure environment can be created and torn down with documented commands (runbook in `docs/deploy/`). |

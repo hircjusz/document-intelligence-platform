@@ -1,9 +1,11 @@
+using System.Diagnostics;
 using System.Text.Json;
 using Azure.Messaging.ServiceBus;
 using DocumentIntelligence.Application.Documents;
 using DocumentIntelligence.Application.Documents.Processing;
 using DocumentIntelligence.Domain.Documents;
 using DocumentIntelligence.Infrastructure.Outbox;
+using DocumentIntelligence.Infrastructure.Telemetry;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -23,6 +25,7 @@ internal sealed partial class ProcessingQueueConsumer(
     IOptions<ServiceBusOptions> serviceBusOptions,
     IOptions<QueueConsumerOptions> options,
     IServiceScopeFactory scopeFactory,
+    ProcessingQueueState state,
     TimeProvider time,
     ILogger<ProcessingQueueConsumer> logger) : BackgroundService
 {
@@ -45,6 +48,7 @@ internal sealed partial class ProcessingQueueConsumer(
             processor.ProcessErrorAsync += HandleErrorAsync;
 
             await processor.StartProcessingAsync(stoppingToken);
+            state.Started();
             LogStarted(serviceBusOptions.Value.QueueName);
             try
             {
@@ -53,6 +57,10 @@ internal sealed partial class ProcessingQueueConsumer(
             catch (OperationCanceledException)
             {
                 // Host is stopping.
+            }
+            finally
+            {
+                state.Stopped();
             }
 
             await processor.StopProcessingAsync(CancellationToken.None);
@@ -69,15 +77,23 @@ internal sealed partial class ProcessingQueueConsumer(
             return;
         }
 
+        // The document ID follows the document from upload through processing (NFR-OPS-1).
         using var logScope = logger.BeginScope(new Dictionary<string, object>
         {
-            ["DocumentId"] = request.DocumentId,
+            [DocumentTelemetry.DocumentIdProperty] = request.DocumentId,
             ["MessageId"] = message.MessageId,
         });
+
+        // A child of the Service Bus SDK's receive span when the SDK is instrumented.
+        using var activity = DocumentTelemetry.Source.StartActivity("ProcessDocument");
+        DocumentTelemetry.TagDocument(activity, request.DocumentId);
+        activity?.SetTag("messaging.message.id", message.MessageId);
+        activity?.SetTag("messaging.servicebus.message.delivery_count", message.DeliveryCount);
 
         try
         {
             var outcome = await HandleInScopeAsync(request, args.CancellationToken);
+            activity?.SetTag("docintel.processing.result", outcome.Result.ToString());
             LogHandled(request.DocumentId, outcome.Result, outcome.PageCount, outcome.FailureReason, message.DeliveryCount);
             await args.CompleteMessageAsync(message, CancellationToken.None);
         }
@@ -90,6 +106,7 @@ internal sealed partial class ProcessingQueueConsumer(
         catch (Exception e)
 #pragma warning restore CA1031
         {
+            activity?.SetStatus(ActivityStatusCode.Error, e.GetType().Name);
             await HandleFailureAsync(args, request, e);
         }
     }

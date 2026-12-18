@@ -1,5 +1,7 @@
+using System.Diagnostics;
 using System.Text;
 using DocumentIntelligence.Application.Documents.Upload;
+using DocumentIntelligence.Infrastructure.Telemetry;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
@@ -14,7 +16,7 @@ namespace DocumentIntelligence.Api.Documents;
 /// straight to storage, so it is never buffered in memory or on disk (NFR-PERF-1). Because of that,
 /// the text fields must come before the <c>file</c> part; parts after it are ignored.
 /// </summary>
-internal static class UploadDocumentEndpoint
+internal static partial class UploadDocumentEndpoint
 {
     public const string FileField = "file";
     public const string IdempotencyKeyHeader = "Idempotency-Key";
@@ -30,6 +32,7 @@ internal static class UploadDocumentEndpoint
         HttpContext httpContext,
         [FromServices] UploadDocumentHandler handler,
         [FromServices] UploadPolicy policy,
+        [FromServices] ILoggerFactory loggerFactory,
         CancellationToken cancellationToken)
     {
         var request = httpContext.Request;
@@ -82,6 +85,14 @@ internal static class UploadDocumentEndpoint
                         UploadedBy: CurrentUser.GetId(httpContext.User));
 
                     var result = await handler.HandleAsync(command, section.Body, cancellationToken);
+                    if (result is UploadDocumentResult.Accepted accepted)
+                    {
+                        // Start of the document's trail through the logs and traces (NFR-OPS-1).
+                        DocumentTelemetry.TagDocument(Activity.Current, accepted.DocumentId);
+                        var logger = loggerFactory.CreateLogger(typeof(UploadDocumentEndpoint));
+                        LogAccepted(logger, accepted.DocumentId, accepted.Replayed);
+                    }
+
                     return ToHttpResult(httpContext, result);
                 }
 
@@ -148,6 +159,9 @@ internal static class UploadDocumentEndpoint
                 throw new InvalidOperationException($"Unknown upload result {result.GetType().Name}.");
         }
     }
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Accepted upload of document {DocumentId} (replayed {Replayed})")]
+    private static partial void LogAccepted(ILogger logger, Guid documentId, bool replayed);
 
     private static ProblemHttpResult TooLarge(long maxBytes) =>
         TypedResults.Problem(

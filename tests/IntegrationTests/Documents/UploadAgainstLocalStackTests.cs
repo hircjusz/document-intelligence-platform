@@ -7,6 +7,7 @@ using DocumentIntelligence.Api.Documents;
 using DocumentIntelligence.Application.Documents;
 using DocumentIntelligence.Domain.Documents;
 using DocumentIntelligence.IntegrationTests.Persistence;
+using DocumentIntelligence.ServiceDefaults;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 
@@ -66,6 +67,20 @@ public sealed class UploadAgainstLocalStackTests(SqlServerDatabase database)
                 .SingleAsync(m => m.CorrelationId == documentId.ToString("D"), Cancellation);
             Assert.NotNull(outbox.SentAt);
         }
+    }
+
+    [Fact]
+    public async Task Readiness_is_healthy_when_the_database_and_storage_answer()
+    {
+        database.SkipIfUnavailable();
+        LocalStack.SkipIfUnavailable();
+        await using var factory = CreateFactory();
+        using var client = factory.CreateClient();
+
+        using var response = await client.GetAsync(new Uri(HealthEndpoints.ReadyPath, UriKind.Relative), Cancellation);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("Healthy", await response.Content.ReadAsStringAsync(Cancellation));
     }
 
     [Fact]

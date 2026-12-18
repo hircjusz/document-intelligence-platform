@@ -10,6 +10,11 @@
     <PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="10.0.16" />
     <PackageVersion Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.16" />
     <PackageVersion Include="Microsoft.Extensions.Options" Version="10.0.16" />
+    <PackageVersion Include="Microsoft.Extensions.Diagnostics.HealthChecks" Version="10.0.16" />
+  </ItemGroup>
+  <ItemGroup Label="Telemetry">
+    <!-- Microsoft OpenTelemetry Distro: Azure Monitor (Application Insights) and OTLP export. -->
+    <PackageVersion Include="Microsoft.OpenTelemetry" Version="1.2.0" />
   </ItemGroup>
   <ItemGroup Label="Azure">
     <PackageVersion Include="Azure.Identity" Version="1.21.0" />
@@ -26,5 +31,6 @@
     <!-- Writes the PDF fixtures of the OCR worker tests; not used by production code. -->
     <PackageVersion Include="PdfPig" Version="0.1.16" />
     <PackageVersion Include="Microsoft.AspNetCore.Mvc.Testing" Version="10.0.16" />
+    <PackageVersion Include="OpenTelemetry.Exporter.InMemory" Version="1.19.1" />
   </ItemGroup>
 </Project>

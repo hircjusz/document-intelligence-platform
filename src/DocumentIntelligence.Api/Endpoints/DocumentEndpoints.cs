@@ -9,7 +9,8 @@ internal static class DocumentEndpoints
 {
     public static IEndpointRouteBuilder MapDocumentEndpoints(this IEndpointRouteBuilder app)
     {
-        var documents = app.MapGroup("/api/documents").WithTags("Documents");
+        var documents = app.MapGroup("/api/documents").WithTags("Documents")
+            .AddEndpointFilter<DocumentCorrelationFilter>();
 
         documents.MapGet("/", ListAsync).WithName("ListDocuments");
         documents.MapGet("/{id:guid}", async (Guid id, DocumentQueries queries, CancellationToken ct) =>

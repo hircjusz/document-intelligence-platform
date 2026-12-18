@@ -19,3 +19,4 @@ Status values: Proposed, Accepted, Superseded by NNNN, Deprecated.
 | [0011](0011-github-actions-oidc-to-azure.md) | Deploy to Azure from GitHub Actions with OIDC workload identity federation | Accepted |
 | [0012](0012-managed-identity-from-stage-1.md) | Managed identity and RBAC for Azure resources from Stage 1 | Accepted |
 | [0013](0013-ocr-and-pdf-tools-as-command-line-processes.md) | Tesseract and Poppler as command-line tools in the worker image | Accepted |
+| [0014](0014-opentelemetry-distro-and-health-probes.md) | Microsoft OpenTelemetry Distro for Application Insights, and health probes | Accepted |

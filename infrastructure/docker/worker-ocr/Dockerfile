@@ -40,4 +40,7 @@ WORKDIR /app
 COPY --from=build /app ./
 # Non-root user provided by the .NET images.
 USER $APP_UID
+# Health probes only (/health/live, /health/ready; ADR 0014): ASPNETCORE_HTTP_PORTS from the
+# base image. The worker app has no ingress.
+EXPOSE 8080
 ENTRYPOINT ["dotnet", "DocumentIntelligence.Worker.Ocr.dll"]
