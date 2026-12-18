@@ -6,7 +6,7 @@ internal static class TestDocuments
 {
     public static readonly DateTimeOffset Now = new(2026, 12, 18, 10, 0, 0, TimeSpan.Zero);
 
-    public static Document Queued(string title = "Test document") => Document.Upload(
+    public static Document Queued(string title = "Test document", DateTimeOffset? uploadedAt = null) => Document.Upload(
         Guid.NewGuid(),
         title,
         "test.pdf",
@@ -16,13 +16,34 @@ internal static class TestDocuments
         ["test"],
         categoryId: null,
         "integration-test",
-        Now);
+        uploadedAt ?? Now);
 
     public static Document Completed(params string[] pageTexts)
     {
         var document = Queued();
         document.StartProcessing(Now);
         document.Complete(pageTexts, Now);
+        return document;
+    }
+
+    public static Document Completed(string title, Guid? categoryId, DateTimeOffset uploadedAt, params string[] pageTexts)
+    {
+        var document = Queued(title, uploadedAt);
+        document.StartProcessing(uploadedAt);
+        document.Complete(pageTexts, uploadedAt);
+        if (categoryId is { } id)
+        {
+            document.ApplyAutomaticCategory(id, 0.8);
+        }
+
+        return document;
+    }
+
+    public static Document Failed(string title, FailureReason reason)
+    {
+        var document = Queued(title);
+        document.StartProcessing(Now);
+        document.Fail(reason, Now);
         return document;
     }
 }
