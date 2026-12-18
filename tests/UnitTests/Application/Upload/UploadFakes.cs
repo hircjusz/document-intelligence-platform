@@ -29,6 +29,9 @@ public sealed class UploadFakes : IDocumentFileStore, IDocumentRepository, IUplo
     /// <summary>Thrown by SaveAsync after the stream was read.</summary>
     public Exception? FailFileSave { get; set; }
 
+    /// <summary>Wraps exceptions from reading the upload stream, as a storage SDK might.</summary>
+    public bool WrapStreamErrors { get; set; }
+
     /// <summary>Runs inside SaveChanges before committing, to simulate a concurrent request.</summary>
     public Action? BeforeSave { get; set; }
 
@@ -36,7 +39,15 @@ public sealed class UploadFakes : IDocumentFileStore, IDocumentRepository, IUplo
     {
         using var buffer = new MemoryStream();
         Files[documentId] = ([], contentType); // Partially written, like a failed block upload.
-        await content.CopyToAsync(buffer, cancellationToken);
+        try
+        {
+            await content.CopyToAsync(buffer, cancellationToken);
+        }
+        catch (IOException e) when (WrapStreamErrors)
+        {
+            throw new InvalidOperationException("Upload failed.", e);
+        }
+
         if (FailFileSave is { } failure)
         {
             throw failure;

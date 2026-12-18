@@ -140,6 +140,19 @@ public sealed class UploadDocumentHandlerTests
     }
 
     [Fact]
+    public async Task A_file_over_the_limit_is_rejected_even_when_storage_wraps_the_error()
+    {
+        _fakes.WrapStreamErrors = true;
+        var handler = Create(new UploadPolicy { MaxFileSizeBytes = _pdf.Length - 1 });
+
+        using var content = new MemoryStream(_pdf);
+        var result = await handler.HandleAsync(Command(), content, Cancellation);
+
+        Assert.IsType<UploadDocumentResult.TooLarge>(result);
+        AssertNothingStored();
+    }
+
+    [Fact]
     public async Task When_the_database_save_fails_the_stored_file_is_deleted()
     {
         _fakes.FailNextSave = new InvalidOperationException("database down");

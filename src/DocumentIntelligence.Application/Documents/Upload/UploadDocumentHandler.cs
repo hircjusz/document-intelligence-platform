@@ -55,8 +55,9 @@ public sealed class UploadDocumentHandler(
         {
             await files.SaveAsync(documentId, upload, contentType, cancellationToken).ConfigureAwait(false);
         }
-        catch (FileTooLargeException)
+        catch (Exception e) when (e is FileTooLargeException || upload.LimitExceeded)
         {
+            // Checked by count too: a storage SDK may wrap the stream's exception in its own.
             await DeleteFileQuietlyAsync(documentId).ConfigureAwait(false);
             return new UploadDocumentResult.TooLarge(policy.MaxFileSizeBytes);
         }

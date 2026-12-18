@@ -13,6 +13,9 @@ public sealed class UploadContentStream(byte[] header, int headerLength, Stream 
     /// <summary>Bytes handed to the reader so far.</summary>
     public long BytesRead { get; private set; }
 
+    /// <summary>True once the source turned out larger than the limit, whoever caught the exception.</summary>
+    public bool LimitExceeded => BytesRead > maxBytes;
+
     public override bool CanRead => true;
 
     public override bool CanSeek => false;
