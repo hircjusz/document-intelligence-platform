@@ -1,10 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!-- Domain and application logic, no I/O. -->
-  <PropertyGroup>
-    <!-- No domain logic exists yet, so zero tests is expected (exit code 8).
-         Remove this once the first unit tests land (Stage 1, task 3). -->
-    <TestingPlatformCommandLineArguments>$(TestingPlatformCommandLineArguments) --ignore-exit-code 8</TestingPlatformCommandLineArguments>
-  </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\DocumentIntelligence.Domain\DocumentIntelligence.Domain.csproj" />
     <ProjectReference Include="..\..\src\DocumentIntelligence.Application\DocumentIntelligence.Application.csproj" />

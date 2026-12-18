@@ -1,8 +1,10 @@
 name: Local stack
 
-# Builds and starts docker-compose.yml and runs the smoke scripts, so the local
-# development stack keeps working (Stage 1 task 2). Runs only when the stack's
-# files change, because the SQL Server image build downloads about 700 MB.
+# Builds and starts docker-compose.yml, runs the smoke scripts (Stage 1 task 2)
+# and then the integration tests against the stack, including the full-text
+# and Polish diacritics tests (Stage 1 task 3). Runs only when the stack, the
+# production code or the integration tests change, because the SQL Server
+# image build downloads about 700 MB.
 on:
   pull_request:
     paths: &stack-paths
@@ -12,6 +14,11 @@ on:
       - infrastructure/docker/servicebus-emulator/**
       - scripts/smoke-local-stack.*
       - .github/workflows/local-stack.yml
+      - src/**
+      - tests/IntegrationTests/**
+      - Directory.Build.props
+      - Directory.Packages.props
+      - global.json
   push:
     branches: [main]
     paths: *stack-paths
@@ -26,9 +33,12 @@ concurrency:
 
 jobs:
   compose:
-    name: Docker Compose smoke test
+    name: Docker Compose smoke and integration tests
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+      DOTNET_NOLOGO: "1"
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -49,6 +59,26 @@ jobs:
       - name: Smoke test (PowerShell)
         shell: pwsh
         run: ./scripts/smoke-local-stack.ps1
+
+      - name: Set up .NET (version from global.json)
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+
+      - name: Integration tests against the stack
+        run: |
+          set -a; source .env; set +a
+          export DOCINTEL_TEST_SQL="Server=localhost,${SQL_PORT};User ID=sa;Password=${MSSQL_SA_PASSWORD};Encrypt=True;TrustServerCertificate=True"
+          export DOCINTEL_REQUIRE_SQL=true
+          dotnet test --project tests/IntegrationTests --configuration Release --report-xunit-trx --results-directory TestResults
+
+      - name: Upload test results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: integration-test-results
+          path: TestResults/**/*.trx
+          if-no-files-found: warn
 
       - name: Show service logs
         if: failure()
