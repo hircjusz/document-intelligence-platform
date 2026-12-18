@@ -29,3 +29,8 @@ Nothing may depend on the local `az` default:
 - Terraform pins `subscription_id` in the `azurerm` provider block (variable with this ID as the default) and the state backend.
 - GitHub Actions passes this subscription ID to `azure/login` (OIDC, ADR 0011).
 - Resource groups for this project are named `rg-docintel-*`.
+- The Entra ID tenant is the directory of this subscription; the `azuread` provider pins `tenant_id` the same way.
+
+## Runbooks
+
+- [entra-id.md](entra-id.md): app registrations for the API and the panel, API auth settings, allowlist.

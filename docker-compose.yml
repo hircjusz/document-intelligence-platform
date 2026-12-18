@@ -83,6 +83,8 @@ services:
     image: docintel-api:local
     environment:
       <<: *app-settings
+      # Local only: the Development auth scheme signs every request in without Entra ID (ADR 0015).
+      ASPNETCORE_ENVIRONMENT: Development
     ports:
       - "127.0.0.1:${API_PORT:-8080}:8080"
     depends_on: &app-depends-on

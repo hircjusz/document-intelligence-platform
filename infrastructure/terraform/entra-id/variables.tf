@@ -1,0 +1,27 @@
+variable "tenant_id" {
+  description = "Entra ID tenant (directory) of Subscription 1, the owner's personal account. Find it with: az account show --subscription 97584fee-0207-41e6-b614-a4692178600c --query tenantId -o tsv"
+  type        = string
+
+  validation {
+    condition     = can(regex("^[0-9a-fA-F-]{36}$", var.tenant_id))
+    error_message = "tenant_id must be a tenant GUID."
+  }
+}
+
+variable "name_prefix" {
+  description = "Prefix of the app registrations' display names."
+  type        = string
+  default     = "docintel"
+}
+
+variable "sign_in_audience" {
+  description = "Account types that can sign in (ADR 0006: work/school and personal Microsoft accounts)."
+  type        = string
+  default     = "AzureADandPersonalMicrosoftAccount"
+}
+
+variable "spa_redirect_uris" {
+  description = "Panel redirect URIs: the local Vite dev server and, once it exists, the Static Web Apps host (https://<name>.azurestaticapps.net/)."
+  type        = list(string)
+  default     = ["http://localhost:5173/"]
+}

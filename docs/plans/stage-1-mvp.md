@@ -107,6 +107,8 @@ Result: the endpoint streams the file part with `MultipartReader` (text fields m
 - API: `Microsoft.Identity.Web` JWT validation, scope policy, allowlist check returning `403`, CORS for panel origins. [AUTH-2, AUTH-3, NFR-SEC-1, NFR-SEC-2]
 - Integration tests with locally issued test tokens.
 
+- Delivered: `Api/Security` (Entra ID via `Microsoft.Identity.Web`, a Development scheme for local work, allowlist in `Access:AllowedUsers`, CORS), app registrations in `infrastructure/terraform/entra-id` (applied by the owner), runbook [docs/deploy/entra-id.md](../deploy/entra-id.md), [ADR 0015](../adr/0015-api-authentication-modes-and-allowlist.md).
+
 **Done when:** endpoints reject missing/foreign tokens and non-allowlisted users; the health probe stays anonymous.
 
 ### 10. Web panel
