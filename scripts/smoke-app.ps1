@@ -89,6 +89,11 @@ $extracted = Invoke-RestMethod "$api/api/documents/$id/text" | ConvertTo-Json -D
 if ($extracted -notmatch $marker) { Fail "text: '$marker' missing from the extracted text of $id" }
 Write-Host "OK    text: extracted text holds '$marker'"
 
-$results = Invoke-RestMethod "$api/api/search?q=$marker&pageSize=100"
-if (-not ($results.items | Where-Object { $_.documentId -eq $id })) { Fail "search: '$marker' does not find document $id" }
+# The full-text index is populated in the background, a moment after the pages are stored.
+while ($true) {
+    $results = Invoke-RestMethod "$api/api/search?q=$marker&pageSize=100"
+    if ($results.items | Where-Object { $_.documentId -eq $id }) { break }
+    if ((Get-Date) -ge $deadline) { Fail "search: '$marker' does not find document $id after ${timeoutSeconds}s" }
+    Start-Sleep -Seconds 2
+}
 Write-Host "OK    search: '$marker' finds document $id"

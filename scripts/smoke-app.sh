@@ -92,8 +92,12 @@ if ! curl -fsS "$API/api/documents/$id/text" | grep -q "$MARKER"; then
 fi
 echo "OK    text: extracted text holds '$MARKER'"
 
-if ! curl -fsS "$API/api/search?q=$MARKER&pageSize=100" | grep -q "\"documentId\":\"$id\""; then
-  echo "FAIL  search: '$MARKER' does not find document $id" >&2
-  exit 1
-fi
+# The full-text index is populated in the background, a moment after the pages are stored.
+until curl -fsS "$API/api/search?q=$MARKER&pageSize=100" | grep -q "\"documentId\":\"$id\""; do
+  if (( SECONDS >= deadline )); then
+    echo "FAIL  search: '$MARKER' does not find document $id after ${TIMEOUT_SECONDS}s" >&2
+    exit 1
+  fi
+  sleep 2
+done
 echo "OK    search: '$MARKER' finds document $id"
