@@ -85,6 +85,9 @@ public sealed class UploadFakes : IDocumentFileStore, IDocumentRepository, ICate
     public Task<IReadOnlyList<CategoryWithCount>> ListWithCountsAsync(CancellationToken cancellationToken) =>
         throw new NotSupportedException();
 
+    public Task<IReadOnlyList<Category>> ListAsync(CancellationToken cancellationToken) =>
+        throw new NotSupportedException();
+
     Task<Category?> ICategoryRepository.GetAsync(Guid id, CancellationToken cancellationToken) =>
         throw new NotSupportedException();
 

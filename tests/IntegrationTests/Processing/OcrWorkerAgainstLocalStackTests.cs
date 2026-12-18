@@ -5,6 +5,7 @@ using DocumentIntelligence.Application.Documents;
 using DocumentIntelligence.Application.Documents.Processing;
 using DocumentIntelligence.Domain.Documents;
 using DocumentIntelligence.Infrastructure.Health;
+using DocumentIntelligence.Infrastructure.Persistence.Configurations;
 using DocumentIntelligence.IntegrationTests.Documents;
 using DocumentIntelligence.IntegrationTests.Persistence;
 using DocumentIntelligence.Worker.Ocr;
@@ -49,9 +50,16 @@ public sealed class OcrWorkerAgainstLocalStackTests(SqlServerDatabase database) 
         Assert.Contains("Zażółć gęślą jaźń", text.Pages[0].Text, StringComparison.Ordinal);
         Assert.Contains("warunki dostawy", text.Pages[1].Text, StringComparison.Ordinal);
 
+        // Keyword categorisation after extraction (PRC-8): all four Invoices keywords occur, and
+        // "Strona" on page 2 matches the Contracts keyword "strony": 0.9375 × 4 of 5 occurrences.
+        Assert.Equal(CategorySeed.InvoicesId, text.CategoryId);
+        Assert.Equal(CategorySource.Automatic, text.CategorySource);
+        Assert.Equal(0.75, text.CategoryConfidence);
+
         var scanned = await WaitUntilFinishedAsync(scannedPdf);
         Assert.Equal(DocumentStatus.Completed, scanned.Status);
         Assert.Contains("płatności", Assert.Single(scanned.Pages).Text, StringComparison.Ordinal);
+        Assert.Equal(CategorySeed.InvoicesId, scanned.CategoryId);
 
         var image = await WaitUntilFinishedAsync(png);
         Assert.Equal(DocumentStatus.Completed, image.Status);
@@ -61,6 +69,7 @@ public sealed class OcrWorkerAgainstLocalStackTests(SqlServerDatabase database) 
         Assert.Equal(DocumentStatus.Failed, unreadable.Status);
         Assert.Equal(FailureReason.Unreadable, unreadable.FailureReason);
         Assert.Empty(unreadable.Pages);
+        Assert.Null(unreadable.CategoryId);
 
         // The status endpoint shows the result to clients (PRC-2).
         using var client = _api!.CreateClient();

@@ -1,4 +1,5 @@
 using DocumentIntelligence.Application.Categories;
+using DocumentIntelligence.Application.Classification;
 using DocumentIntelligence.Application.Documents;
 using DocumentIntelligence.Application.Documents.Processing;
 using DocumentIntelligence.Application.Search;
@@ -27,12 +28,14 @@ public static class DependencyInjection
 
     /// <summary>
     /// Registers the processing use cases for a worker host. The host also needs a
-    /// <see cref="ITextExtractor"/> and the Infrastructure adapters.
+    /// <see cref="ITextExtractor"/> and the Infrastructure adapters. The keyword classifier is the
+    /// default <see cref="IDocumentClassifier"/>; a host may register another one first.
     /// </summary>
     public static IServiceCollection AddDocumentProcessing(this IServiceCollection services)
     {
         services.TryAddSingleton(TimeProvider.System);
         services.AddOptions<ProcessingOptions>();
+        services.TryAddScoped<IDocumentClassifier, KeywordDocumentClassifier>();
         services.AddScoped<ProcessDocumentHandler>();
         services.AddScoped<FailStuckDocuments>();
         return services;

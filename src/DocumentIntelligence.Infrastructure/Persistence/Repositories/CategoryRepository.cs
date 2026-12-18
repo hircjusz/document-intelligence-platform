@@ -18,6 +18,9 @@ internal sealed class CategoryRepository(DocumentIntelligenceDbContext context) 
         return [.. rows.Select(r => new CategoryWithCount(r.Category, r.Count))];
     }
 
+    public async Task<IReadOnlyList<Category>> ListAsync(CancellationToken cancellationToken) =>
+        await context.Categories.AsNoTracking().OrderBy(c => c.Name).ToListAsync(cancellationToken);
+
     public Task<Category?> GetAsync(Guid id, CancellationToken cancellationToken) =>
         context.Categories.SingleOrDefaultAsync(c => c.Id == id, cancellationToken);
 
