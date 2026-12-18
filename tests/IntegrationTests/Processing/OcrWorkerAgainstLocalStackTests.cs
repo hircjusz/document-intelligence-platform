@@ -48,10 +48,11 @@ public sealed class OcrWorkerAgainstLocalStackTests(SqlServerDatabase database) 
         Assert.Contains("Zażółć gęślą jaźń", text.Pages[0].Text, StringComparison.Ordinal);
         Assert.Contains("warunki dostawy", text.Pages[1].Text, StringComparison.Ordinal);
 
-        // Keyword categorisation after extraction (PRC-8): all four Invoices keywords occur.
+        // Keyword categorisation after extraction (PRC-8): all four Invoices keywords occur, and
+        // "Strona" on page 2 matches the Contracts keyword "strony": 0.9375 × 4 of 5 occurrences.
         Assert.Equal(CategorySeed.InvoicesId, text.CategoryId);
         Assert.Equal(CategorySource.Automatic, text.CategorySource);
-        Assert.Equal(0.94, text.CategoryConfidence);
+        Assert.Equal(0.75, text.CategoryConfidence);
 
         var scanned = await WaitUntilFinishedAsync(scannedPdf);
         Assert.Equal(DocumentStatus.Completed, scanned.Status);

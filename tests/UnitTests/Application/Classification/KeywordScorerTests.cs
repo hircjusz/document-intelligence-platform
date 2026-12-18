@@ -29,6 +29,17 @@ public sealed class KeywordScorerTests
     }
 
     [Fact]
+    public void Another_category_s_keyword_lowers_the_confidence()
+    {
+        // The OCR worker's text PDF fixture: "Strona" (page) matches the Contracts keyword "strony".
+        var result = Classify(
+            "Faktura VAT nr 2026/12/001\nSprzedawca: Przykładowa Spółka z o.o.\nNIP 123-456-78-90\nTermin płatności: 14 dni",
+            "Strona druga: warunki dostawy");
+
+        Assert.Equal(new ClassificationResult(_invoices, 0.75), result); // 0.9375 × 4 of 5 occurrences
+    }
+
+    [Fact]
     public void More_matched_keywords_mean_more_confidence()
     {
         var one = Classify("Faktura nr 1");
