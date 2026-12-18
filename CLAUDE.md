@@ -14,7 +14,7 @@ It is a product in its own right, not a module of another system.
 
 ## Current state and focus
 
-- The .NET 10 solution skeleton exists (`DocumentIntelligence.slnx`): layered projects, architecture tests and CI (Stage 1 task 1). The local Docker Compose stack runs (task 2). Domain model (`Document`, `DocumentPage`, `Category`), EF Core migrations and the full-text index exist (task 3). Read, manage and search endpoints and category CRUD exist (task 7). `POST /api/documents` uploads a file to Blob and queues it through a transactional outbox (task 4). The OCR worker consumes the queue, extracts text page by page (text layer or Tesseract OCR) and stores it, so uploaded documents become searchable (task 5). After extraction the worker assigns a category by keyword scoring unless a user chose one (task 6).
+- The .NET 10 solution skeleton exists (`DocumentIntelligence.slnx`): layered projects, architecture tests and CI (Stage 1 task 1). The local Docker Compose stack runs (task 2). Domain model (`Document`, `DocumentPage`, `Category`), EF Core migrations and the full-text index exist (task 3). Read, manage and search endpoints and category CRUD exist (task 7). `POST /api/documents` uploads a file to Blob and queues it through a transactional outbox (task 4). The OCR worker consumes the queue, extracts text page by page (text layer or Tesseract OCR) and stores it, so uploaded documents become searchable (task 5). Container images for the API, the OCR worker and the EF Core migrations bundle run in the Compose profile `app` (task 11). After extraction the worker assigns a category by keyword scoring unless a user chose one (task 6).
 - **Current focus: Stage 1, Document Processing MVP** (see Roadmap).
 - Stage 1 plan: `docs/plans/stage-1-mvp.md`; requirements: `docs/requirements/`; decisions: `docs/adr/`; AI-200 backlog: `docs/ai-200/learning-backlog.md`.
 - Commands are listed under Build and test below. Add new ones there when the task that creates them is merged; do not invent them.
@@ -99,6 +99,10 @@ docker compose up -d --build                # first run builds the SQL Server im
 docker compose logs -f servicebus           # follow one service
 docker compose down                         # stop; data stays in named volumes
 docker compose down --volumes               # stop and delete all local data
+# the platform itself from its container images (profile "app"): migrations, API on http://localhost:8080, OCR worker
+docker compose --profile app up -d --build
+./scripts/smoke-app.sh                      # or ./scripts/smoke-app.ps1: upload a PDF, wait for OCR, read text, search
+docker compose --profile app down           # the profile is needed to stop the app containers too
 ```
 
 | Service | Host endpoint | Local connection setting |
@@ -108,6 +112,7 @@ docker compose down --volumes               # stop and delete all local data
 | Service Bus emulator (`servicebus`), queue `document-processing` | AMQP `localhost:5672`, health and management `http://localhost:5300` | `Endpoint=sb://localhost;SharedAccessKeyName=RootManageSharedAccessKey;SharedAccessKey=SAS_KEY_VALUE;UseDevelopmentEmulator=true;` (administration client: `sb://localhost:5300`) |
 
 - The `DocumentIntelligence` database is created by the EF Core migrations (`dotnet ef database update`, see Build and test).
+- Container images (Stage 1 task 11), Dockerfiles in `infrastructure/docker/`, built from the repository root: `api` (chiseled `aspnet` "extra" image with ICU, which `Microsoft.Data.SqlClient` needs; no shell; port 8080), `worker-ocr` (full `aspnet` image plus Tesseract and Poppler from apt) and `migrations` (EF Core migrations bundle; reads `ConnectionStrings__DocumentIntelligence` or takes `--connection`; also the one-off migration step of the deployment). All run as the non-root app user (UID 1654); base images are pinned by digest, so bump tag and digest together. In the `app` profile the containers reach the emulators by service name (`sqlserver`, `azurite`, `servicebus`); the settings are in `x-app-settings` in `docker-compose.yml`, and the API and worker start once `migrations` has exited successfully.
 - Ports bind to `127.0.0.1` only and can be changed in `.env`. The connection settings are for the local emulators only and go in user secrets or environment variables, never in `appsettings.json`; Azure uses managed identities (ADR 0012).
 - The SQL image (`infrastructure/docker/sqlserver/Dockerfile`) pins the base image tag and the `mssql-server`/`mssql-server-fts` package build together; bump them together as the Dockerfile describes.
 - The Service Bus emulator keeps its state in the same SQL Server container (databases `SbGatewayDatabase`, `SbMessageContainerDatabase*`). Queues are declared in `infrastructure/docker/servicebus-emulator/Config.json` (the emulator accepts only the namespace name `sbemulatorns`) and created when the emulator starts, so restart it after editing (`docker compose restart servicebus`).
