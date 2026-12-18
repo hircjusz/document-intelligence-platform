@@ -55,6 +55,16 @@ internal sealed class BlobDocumentFileStore(BlobContainerClient container, bool 
 
     public void Dispose() => _containerGate.Dispose();
 
+    /// <summary>
+    /// For the readiness check: true when the container answers and exists. A container that is
+    /// created on first use (local emulator) only has to answer. Failures to reach the service throw.
+    /// </summary>
+    internal async Task<bool> IsAvailableAsync(CancellationToken cancellationToken)
+    {
+        var exists = await container.ExistsAsync(cancellationToken).ConfigureAwait(false);
+        return exists.Value || createContainerIfMissing;
+    }
+
     internal static string BlobName(Guid documentId) => documentId.ToString("D");
 
     private BlobClient BlobFor(Guid documentId) => container.GetBlobClient(BlobName(documentId));

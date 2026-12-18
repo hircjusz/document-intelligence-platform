@@ -9,6 +9,7 @@ Production code. One folder per .NET project, named `DocumentIntelligence.<Part>
 | `DocumentIntelligence.Application` | Use cases, commands/queries, ports (interfaces) | 1 |
 | `DocumentIntelligence.Domain` | Entities, value objects, domain events. No dependencies | 1 |
 | `DocumentIntelligence.Infrastructure` | Adapters: Azure SQL, Blob Storage, Service Bus, OCR engines, LLM providers | 1 |
+| `DocumentIntelligence.ServiceDefaults` | Host defaults shared by the API and workers: telemetry (Microsoft OpenTelemetry Distro), health endpoints (ADR 0014) | 1 |
 | `DocumentIntelligence.Worker.Ocr` | Background worker: OCR and text extraction | 1 |
 | `DocumentIntelligence.Worker.Ai` | Classification, extraction, embeddings, summaries | 3 |
 | `DocumentIntelligence.Worker.Indexing` | Full-text and vector indexing | 3 |

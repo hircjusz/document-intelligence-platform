@@ -14,7 +14,7 @@ It is a product in its own right, not a module of another system.
 
 ## Current state and focus
 
-- The .NET 10 solution skeleton exists (`DocumentIntelligence.slnx`): layered projects, architecture tests and CI (Stage 1 task 1). The local Docker Compose stack runs (task 2). Domain model (`Document`, `DocumentPage`, `Category`), EF Core migrations and the full-text index exist (task 3). Read, manage and search endpoints and category CRUD exist (task 7). `POST /api/documents` uploads a file to Blob and queues it through a transactional outbox (task 4). The OCR worker consumes the queue, extracts text page by page (text layer or Tesseract OCR) and stores it, so uploaded documents become searchable (task 5).
+- The .NET 10 solution skeleton exists (`DocumentIntelligence.slnx`): layered projects, architecture tests and CI (Stage 1 task 1). The local Docker Compose stack runs (task 2). Domain model (`Document`, `DocumentPage`, `Category`), EF Core migrations and the full-text index exist (task 3). Read, manage and search endpoints and category CRUD exist (task 7). `POST /api/documents` uploads a file to Blob and queues it through a transactional outbox (task 4). The OCR worker consumes the queue, extracts text page by page (text layer or Tesseract OCR) and stores it, so uploaded documents become searchable (task 5). Both hosts export telemetry through the Microsoft OpenTelemetry Distro when configured and serve health probes (task 8).
 - **Current focus: Stage 1, Document Processing MVP** (see Roadmap).
 - Stage 1 plan: `docs/plans/stage-1-mvp.md`; requirements: `docs/requirements/`; decisions: `docs/adr/`; AI-200 backlog: `docs/ai-200/learning-backlog.md`.
 - Commands are listed under Build and test below. Add new ones there when the task that creates them is merged; do not invent them.
@@ -76,8 +76,20 @@ docker run --rm --network host -e ConnectionStrings__DocumentIntelligence="<...>
 dotnet test --project tests/IntegrationTests
 ```
 
+Health probes and telemetry (ADR 0014):
+
+```bash
+curl -i http://localhost:5000/health/live     # API liveness: 200 Healthy, runs no checks
+curl -i http://localhost:5000/health/ready    # API readiness: database + Blob; 503 Unhealthy when one fails (details only in the logs)
+curl -i http://localhost:5081/health/ready    # worker readiness (+ queue consumer); the worker listens on 5081 locally, ASPNETCORE_HTTP_PORTS (8080) in the container
+# telemetry is off unless a destination is set (environment variables or user secrets):
+APPLICATIONINSIGHTS_CONNECTION_STRING="<from the Application Insights resource>" dotnet run --project src/DocumentIntelligence.Api
+OTEL_EXPORTER_OTLP_ENDPOINT="http://localhost:4317" dotnet run --project src/DocumentIntelligence.Api   # any OTLP collector or dashboard
+```
+
 - Upload (`POST /api/documents`): the endpoint reads the multipart body with `MultipartReader` and streams the file to Blob, so text fields must come before the `file` part. Type is checked by content signature (PDF, PNG, JPEG, TIFF), size limit `Uploads:MaxFileSizeBytes` (50 MB). The document row, its `ProcessDocument` outbox row and the optional `Idempotency-Key` commit in one `SaveChanges`; `OutboxDispatcher` (API host) sends outbox rows to the `document-processing` queue right after the commit and on a poll interval (`Outbox:*`). Messages may be sent twice; consumers must be idempotent.
 - OCR worker (`Worker.Ocr`, ADR 0008, ADR 0013): `ProcessingQueueConsumer` (Infrastructure) receives `ProcessDocument` with a peek-lock `ServiceBusProcessor`, one message at a time, and calls `ProcessDocumentHandler` (Application). `CommandLineTextExtractor` reads PDF text layers with `pdftotext`, renders pages with fewer than 30 letters/digits (`pdftoppm`, 300 DPI) and recognizes them and images with Tesseract (`tsv` output for word confidences). Low confidence or almost no text → `Failed`/`Unreadable` (`Processing:*`). Idempotency: a message for a Completed/Failed document is skipped; each attempt has a `ProcessingAttemptId` and `Documents.RowVersion` guards concurrent writes, so only the newest attempt stores pages (replaced in the same transaction as the status). Exceptions are retried with back-off (abandon); on delivery `Messaging:Consumer:MaxAttempts` (5, keep ≤ the queue's MaxDeliveryCount) the document fails with `ProcessingError` and the message is dead-lettered. `StuckDocumentSweeper` fails documents Processing longer than `Processing:StuckAfter`.
+- Telemetry and health (`DocumentIntelligence.ServiceDefaults`, ADR 0014): each host calls `builder.AddServiceDefaults("<service>")` and `app.MapHealthEndpoints()`. Telemetry goes to Application Insights when `APPLICATIONINSIGHTS_CONNECTION_STRING` (or `AzureMonitor:ConnectionString`) is set, with `AzureMonitor:ManagedIdentityClientId` for Entra auth in Azure, and/or to OTLP when `OTEL_EXPORTER_OTLP_ENDPOINT` is set; otherwise nothing is exported. Sampling: distro default 5 traces/s, `AzureMonitor:TracesPerSecond` or `AzureMonitor:SamplingRatio`. `/health/live` runs no checks, `/health/ready` runs all registered checks (`DatabaseHealthCheck`, `BlobStorageHealthCheck`, worker: `ProcessingQueueHealthCheck`, all in Infrastructure); answers carry only the status, never details; both stay anonymous. The document ID is the correlation ID: `DocumentTelemetry` (Infrastructure) names the span tag `docintel.document.id`, the log scope property `DocumentId` and the `DocumentIntelligence.Processing` activity source; `DocumentCorrelationFilter` adds them to `/api/documents/{id}` requests. Log scopes are exported (`customDimensions.DocumentId`).
 - Adapter configuration (ADR 0012): a connection string wins when set (local emulators); otherwise endpoint plus `ManagedIdentityClientId` (Azure): `Storage:Blob:ServiceUri`, `Messaging:ServiceBus:FullyQualifiedNamespace`, `Sql:Server` (+ `Sql:Database`). Missing settings fail on first use with a message naming the keys.
 - Shared build settings: `Directory.Build.props` (nullable, implicit usings, warnings as errors, `latest-recommended` analyzers, code style enforced in build). Test settings: `tests/Directory.Build.props` (xUnit v3 on Microsoft.Testing.Platform).
 - Package versions live only in `Directory.Packages.props` (central package management); `PackageReference` items carry no `Version`.
@@ -179,6 +191,7 @@ src/                         production code, one folder per .NET project
   DocumentIntelligence.Application/    use cases, commands/queries, ports (interfaces)
   DocumentIntelligence.Domain/         entities, value objects, domain events; no dependencies
   DocumentIntelligence.Infrastructure/ adapters: Azure SQL, Blob, Service Bus, OCR engines, LLMs
+  DocumentIntelligence.ServiceDefaults/ host defaults shared by API and workers: telemetry, health endpoints
   DocumentIntelligence.Worker.Ocr/     OCR worker (stage 1)
   DocumentIntelligence.Worker.Ai/      classification, extraction, embeddings (stage 3)
   DocumentIntelligence.Worker.Indexing/ full-text and vector indexing (stage 3)
@@ -210,7 +223,7 @@ Where to put new material:
 - Before a stage or a larger feature: a plan in `docs/plans/`.
 - Anything about provisioning or running in Azure: `docs/deploy/` and `infrastructure/`.
 
-Dependency direction: `Api` / workers → `Application` → `Domain`; `Infrastructure` implements `Application` abstractions. `Domain` references nothing else. Engine-specific code (Tesseract, Azure Document Intelligence, LLM providers) lives in `Infrastructure` behind interfaces.
+Dependency direction: `Api` / workers → `Application` → `Domain`; `Infrastructure` implements `Application` abstractions. `Domain` references nothing else. `ServiceDefaults` references no other project; only the hosts reference it. Engine-specific code (Tesseract, Azure Document Intelligence, LLM providers) lives in `Infrastructure` behind interfaces.
 
 ## API contract (sketch)
 

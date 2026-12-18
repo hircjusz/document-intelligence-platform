@@ -4,6 +4,7 @@
     <Project Path="src/DocumentIntelligence.Application/DocumentIntelligence.Application.csproj" />
     <Project Path="src/DocumentIntelligence.Domain/DocumentIntelligence.Domain.csproj" />
     <Project Path="src/DocumentIntelligence.Infrastructure/DocumentIntelligence.Infrastructure.csproj" />
+    <Project Path="src/DocumentIntelligence.ServiceDefaults/DocumentIntelligence.ServiceDefaults.csproj" />
     <Project Path="src/DocumentIntelligence.Worker.Ocr/DocumentIntelligence.Worker.Ocr.csproj" />
   </Folder>
   <Folder Name="/tests/">

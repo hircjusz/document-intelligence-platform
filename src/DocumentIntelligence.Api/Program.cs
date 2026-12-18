@@ -4,8 +4,12 @@ using DocumentIntelligence.Api.Endpoints;
 using DocumentIntelligence.Application;
 using DocumentIntelligence.Application.Documents.Upload;
 using DocumentIntelligence.Infrastructure;
+using DocumentIntelligence.ServiceDefaults;
 
 var builder = WebApplication.CreateBuilder(args);
+
+// Telemetry (Application Insights when APPLICATIONINSIGHTS_CONNECTION_STRING is set) and health checks.
+builder.AddServiceDefaults("api");
 
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<ApiExceptionHandler>();
@@ -24,6 +28,7 @@ var app = builder.Build();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 
+app.MapHealthEndpoints();
 app.MapOpenApi();
 app.MapUploadEndpoints();
 app.MapDocumentEndpoints();

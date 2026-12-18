@@ -5,6 +5,7 @@ using DocumentIntelligence.Application.Documents.Processing;
 using DocumentIntelligence.Application.Documents.Upload;
 using DocumentIntelligence.Application.Search;
 using DocumentIntelligence.Infrastructure.Azure;
+using DocumentIntelligence.Infrastructure.Health;
 using DocumentIntelligence.Infrastructure.Messaging;
 using DocumentIntelligence.Infrastructure.Outbox;
 using DocumentIntelligence.Infrastructure.Persistence;
@@ -46,7 +47,7 @@ public static class DependencyInjection
         services.AddSingleton<OutboxSignal>();
 
         services.Configure<BlobStorageOptions>(configuration.GetSection(BlobStorageOptions.SectionName));
-        services.AddSingleton<IDocumentFileStore>(sp =>
+        services.AddSingleton(sp =>
         {
             var options = sp.GetRequiredService<IOptions<BlobStorageOptions>>().Value;
             var (container, mode) = BlobContainerFactory.Create(options);
@@ -54,11 +55,18 @@ public static class DependencyInjection
                 container,
                 options.CreateContainerIfMissing ?? mode == ConnectionMode.ConnectionString);
         });
+        services.AddSingleton<IDocumentFileStore>(sp => sp.GetRequiredService<BlobDocumentFileStore>());
 
         services.Configure<ServiceBusOptions>(configuration.GetSection(ServiceBusOptions.SectionName));
         services.AddSingleton(sp => ServiceBusClientFactory.Create(sp.GetRequiredService<IOptions<ServiceBusOptions>>().Value).Client);
         services.AddSingleton<IProcessingQueue>(sp => new ServiceBusProcessingQueue(
             sp.GetRequiredService<ServiceBusClient>().CreateSender(sp.GetRequiredService<IOptions<ServiceBusOptions>>().Value.QueueName)));
+
+        // Readiness (NFR-OPS-3). The Service Bus queue has no check here: with send-only rights the
+        // API cannot probe it, and the outbox keeps messages until the queue is back.
+        services.AddHealthChecks()
+            .AddCheck<DatabaseHealthCheck>(HealthCheckNames.Database, timeout: HealthCheckNames.Timeout)
+            .AddCheck<BlobStorageHealthCheck>(HealthCheckNames.BlobStorage, timeout: HealthCheckNames.Timeout);
 
         return services;
     }
@@ -95,7 +103,10 @@ public static class DependencyInjection
         services.Configure<QueueConsumerOptions>(configuration.GetSection(QueueConsumerOptions.SectionName));
         services.AddSingleton<IProcessRunner, ProcessRunner>();
         services.AddSingleton<ITextExtractor, CommandLineTextExtractor>();
+        services.AddSingleton<ProcessingQueueState>();
         services.AddHostedService<ProcessingQueueConsumer>();
+        services.AddHealthChecks()
+            .AddCheck<ProcessingQueueHealthCheck>(HealthCheckNames.ProcessingQueue, timeout: HealthCheckNames.Timeout);
         return services;
     }
 }

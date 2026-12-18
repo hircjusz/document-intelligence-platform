@@ -35,6 +35,12 @@ public sealed class TypeDependencyTests
         AssertNoDependency(Layers.WorkerOcrAssembly, Layers.Api);
 
     [Fact]
+    public void Service_defaults_depend_on_no_layer() =>
+        AssertNoDependency(
+            Layers.ServiceDefaultsAssembly,
+            Layers.Domain, Layers.Application, Layers.Infrastructure, Layers.Api, Layers.WorkerOcr);
+
+    [Fact]
     public void Domain_and_application_do_not_use_engine_or_vendor_sdks()
     {
         AssertNoDependency(Layers.DomainAssembly, Layers.EngineAndVendorNamespaces);

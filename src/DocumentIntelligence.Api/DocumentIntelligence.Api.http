@@ -37,3 +37,9 @@ GET {{api}}/api/categories
 
 ### OpenAPI document
 GET {{api}}/openapi/v1.json
+
+### Liveness probe
+GET {{api}}/health/live
+
+### Readiness probe (database and Blob)
+GET {{api}}/health/ready

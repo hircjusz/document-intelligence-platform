@@ -9,5 +9,6 @@
     <ProjectReference Include="..\..\src\DocumentIntelligence.Infrastructure\DocumentIntelligence.Infrastructure.csproj" />
     <ProjectReference Include="..\..\src\DocumentIntelligence.Api\DocumentIntelligence.Api.csproj" />
     <ProjectReference Include="..\..\src\DocumentIntelligence.Worker.Ocr\DocumentIntelligence.Worker.Ocr.csproj" />
+    <ProjectReference Include="..\..\src\DocumentIntelligence.ServiceDefaults\DocumentIntelligence.ServiceDefaults.csproj" />
   </ItemGroup>
 </Project>

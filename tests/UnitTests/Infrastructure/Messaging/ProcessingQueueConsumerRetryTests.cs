@@ -97,6 +97,7 @@ public sealed class ProcessingQueueConsumerRetryTests : IAsyncDisposable
             Options.Create(new ServiceBusOptions()),
             Options.Create(new QueueConsumerOptions { MaxAttempts = 3, RetryBaseDelay = TimeSpan.Zero }),
             provider.GetRequiredService<IServiceScopeFactory>(),
+            new ProcessingQueueState(),
             TimeProvider.System,
             NullLogger<ProcessingQueueConsumer>.Instance);
     }

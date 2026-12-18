@@ -48,7 +48,7 @@ Status: `todo`, `doing`, `done`.
 | Managed identities and RBAC for Azure resource access | API and OCR worker reach Blob, Service Bus and Azure SQL with user-assigned identities; KEDA scale rule with managed identity (ADR 0012) | 1 | todo |
 | Key Vault: secrets, rotation, retrieval | Replace the remaining Container Apps secret (GHCR pull token) | 5 | todo |
 | App Configuration | Feature flags, OCR engine selection | 5 | todo |
-| OpenTelemetry SDKs, distributed tracing | Trace upload → queue → worker → search | 5 (basic App Insights in 1) | todo |
+| OpenTelemetry SDKs, distributed tracing | Trace upload → queue → worker → search. Stage 1: Microsoft OpenTelemetry Distro in API and worker, document ID on spans and log scopes (ADR 0014) | 5 (basic App Insights in 1) | doing |
 | KQL for logs and metrics | Saved queries and workbook for processing latency and failures | 5 | todo |
 
 ## Also used (supporting, not exam headings)

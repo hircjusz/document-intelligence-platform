@@ -1,5 +1,7 @@
+using System.Diagnostics;
 using DocumentIntelligence.Infrastructure.Messaging;
 using DocumentIntelligence.Infrastructure.Persistence;
+using DocumentIntelligence.Infrastructure.Telemetry;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -71,6 +73,11 @@ internal sealed partial class OutboxDispatcher(
             var allSent = true;
             foreach (var message in batch)
             {
+                // The correlation ID is the document ID: the send span carries it, and the Service Bus
+                // SDK propagates this trace to the worker in the message (NFR-OPS-1).
+                using var activity = DocumentTelemetry.Source.StartActivity($"Send {message.Type}");
+                activity?.SetTag(DocumentTelemetry.DocumentIdTag, message.CorrelationId);
+                activity?.SetTag("messaging.message.id", message.Id.ToString("D"));
                 try
                 {
                     await queue.SendAsync(message.Id.ToString("D"), message.Type, message.Payload, message.CorrelationId, cancellationToken)
@@ -80,6 +87,7 @@ internal sealed partial class OutboxDispatcher(
                 }
                 catch (Exception e) when (e is not OperationCanceledException)
                 {
+                    activity?.SetStatus(ActivityStatusCode.Error, e.GetType().Name);
                     message.MarkFailed($"{e.GetType().Name}: {e.Message}");
                     LogSendFailed(e, message.Type, message.CorrelationId, message.Attempts);
                     allSent = false;
