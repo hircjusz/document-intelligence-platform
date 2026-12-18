@@ -45,7 +45,8 @@ Status: `todo`, `doing`, `done`.
 
 | Skill | How it is practised | Stage | Status |
 |---|---|---|---|
-| Key Vault: secrets, rotation, retrieval | Replace Container Apps secrets | 5 | todo |
+| Managed identities and RBAC for Azure resource access | API and OCR worker reach Blob, Service Bus and Azure SQL with user-assigned identities; KEDA scale rule with managed identity (ADR 0012) | 1 | todo |
+| Key Vault: secrets, rotation, retrieval | Replace the remaining Container Apps secret (GHCR pull token) | 5 | todo |
 | App Configuration | Feature flags, OCR engine selection | 5 | todo |
 | OpenTelemetry SDKs, distributed tracing | Trace upload → queue → worker → search | 5 (basic App Insights in 1) | todo |
 | KQL for logs and metrics | Saved queries and workbook for processing latency and failures | 5 | todo |

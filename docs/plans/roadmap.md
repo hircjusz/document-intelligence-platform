@@ -10,6 +10,7 @@ Every stage ends with working functionality. Infrastructure is added when a prod
 - .NET 10 API and OCR worker on Azure Container Apps (Consumption, scale to zero).
 - Blob Storage for originals; Azure SQL Database (free offer) for metadata, per-page text and full-text search.
 - Queue between API and worker: Service Bus emulator locally, Service Bus Basic in Azure (ADR 0010).
+- **Managed identities** (one user-assigned identity per container app) with RBAC roles for Blob, Service Bus and Azure SQL (Entra authentication only); no connection strings or keys for Azure resources (ADR 0012).
 - Tesseract OCR by default, Azure Document Intelligence (F0) as a second engine behind the same port.
 - Keyword-based automatic categorisation from user-defined categories.
 - Application Insights basic telemetry.
@@ -52,8 +53,8 @@ Detailed tasks: [stage-1-mvp.md](stage-1-mvp.md). Requirements: [`docs/requireme
 
 **Done when:** production-grade access control and full diagnostics.
 
-- **Managed Identity** for SQL, Blob and Service Bus; no connection-string secrets left. The GHCR pull token (ADR 0009) moves to Key Vault.
-- **Key Vault** for remaining secrets with rotation; **App Configuration** for feature flags and engine selection.
+- Managed identities already cover SQL, Blob and Service Bus from Stage 1 (ADR 0012). Stage 5 narrows the deployment identity's rights and reviews role assignments.
+- **Key Vault** for the remaining secrets with rotation, starting with the GHCR pull token (ADR 0009), which managed identity cannot replace; **App Configuration** for feature flags and engine selection.
 - **OpenTelemetry** SDK instrumentation across API, workers and Functions; distributed traces in Application Insights.
 - **Log Analytics and KQL**: saved queries and a workbook for processing latency, failure reasons and cost signals.
 - Roles and workspaces (multi-tenant access) if a real client needs them.

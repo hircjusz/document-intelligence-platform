@@ -8,7 +8,8 @@ Apply to every stage unless a row names one. IDs are referenced from plans and t
 |---|---|
 | NFR-SEC-1 | All traffic over HTTPS. The API validates JWT issuer, audience, signature, expiry and scope on every request except the health probe (ADR 0006). |
 | NFR-SEC-2 | CORS allows only the panel origins (Static Web Apps host, `http://localhost:5173` in development). |
-| NFR-SEC-3 | No secrets in the repository. Locally: user secrets and environment variables. Stages 1–4 in Azure: Container Apps secrets and GitHub Actions secrets. Stage 5: Key Vault and Managed Identity. |
+| NFR-SEC-3 | No secrets in the repository. Locally: user secrets and environment variables (emulator connection strings). In Azure from Stage 1: no secrets for Azure resources at all (NFR-SEC-7); the only Container Apps secret is the GHCR pull token, which moves to Key Vault in Stage 5. GitHub Actions authenticates with OIDC and holds no Azure secret (ADR 0011). |
+| NFR-SEC-7 | From Stage 1, the API and workers reach Blob Storage, Service Bus, Azure SQL Database and Document Intelligence with a user-assigned managed identity per container app and RBAC roles at the narrowest scope (container, queue, database roles). Azure SQL allows Microsoft Entra authentication only. No account keys, SAS keys, SQL passwords or connection-string secrets are deployed (ADR 0012). |
 | NFR-SEC-4 | Uploaded files are validated by content signature and size; they are never executed or rendered server-side except by the extraction pipeline. Blob containers are private; downloads go through the API. |
 | NFR-SEC-5 | Error responses carry no stack traces, SQL, engine names or internal identifiers beyond the document ID. |
 | NFR-SEC-6 | Dependencies and base images are pinned and updated through pull requests; GitHub Actions are pinned to commit SHAs. |

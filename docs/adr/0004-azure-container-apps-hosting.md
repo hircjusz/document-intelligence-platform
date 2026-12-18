@@ -1,6 +1,6 @@
 # 0004. Host the API and workers on Azure Container Apps from Stage 1
 
-- **Status:** Accepted
+- **Status:** Accepted; the configuration bullet is superseded by [ADR 0012](0012-managed-identity-from-stage-1.md)
 - **Date:** 2026-12-17
 
 ## Context
@@ -16,7 +16,7 @@ The Container Apps Consumption plan bills per second of vCPU and memory, scales 
   - `api`: external HTTP ingress, min replicas 0, HTTP scale rule.
   - `worker-ocr`: no ingress, min replicas 0, KEDA scale rule on queue length.
 - Each app has its own Dockerfile in `infrastructure/docker/`.
-- Configuration through environment variables and Container Apps secrets in Stages 1–4; Managed Identity and Key Vault replace secrets in Stage 5.
+- Configuration through environment variables and Container Apps secrets in Stages 1–4; Managed Identity and Key Vault replace secrets in Stage 5. *(Superseded by ADR 0012: managed identities with RBAC from Stage 1; only the GHCR pull token stays a Container Apps secret until Stage 5.)*
 
 ## Alternatives considered
 
