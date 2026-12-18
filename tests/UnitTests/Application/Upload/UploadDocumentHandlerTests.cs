@@ -244,7 +244,7 @@ public sealed class UploadDocumentHandlerTests
             UploadedBy: User);
 
     private UploadDocumentHandler Create(UploadPolicy policy) =>
-        new(_fakes, _fakes, _fakes, _fakes, _fakes, policy, new FixedTime(_now));
+        new(_fakes, _fakes, _fakes, _fakes, _fakes, _fakes, policy, new FixedTime(_now));
 
     private async Task<UploadDocumentResult> UploadAsync(UploadDocumentCommand command, byte[]? content = null)
     {

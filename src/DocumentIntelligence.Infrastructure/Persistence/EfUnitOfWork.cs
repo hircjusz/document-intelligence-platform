@@ -1,3 +1,4 @@
+using DocumentIntelligence.Application.Common;
 using DocumentIntelligence.Application.Documents;
 using DocumentIntelligence.Application.Documents.Upload;
 using DocumentIntelligence.Infrastructure.Outbox;
@@ -13,8 +14,8 @@ namespace DocumentIntelligence.Infrastructure.Persistence;
 /// </summary>
 internal sealed class EfUnitOfWork(DocumentIntelligenceDbContext context, OutboxSignal outboxSignal) : IUnitOfWork
 {
-    private const int UniqueIndexViolation = 2601;
-    private const int PrimaryKeyViolation = 2627;
+    // Cannot insert duplicate key row with unique index / Violation of unique constraint.
+    private static readonly int[] _uniqueViolations = [2601, 2627];
 
     public async Task SaveChangesAsync(CancellationToken cancellationToken)
     {
@@ -26,9 +27,14 @@ internal sealed class EfUnitOfWork(DocumentIntelligenceDbContext context, Outbox
         {
             await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         }
-        catch (DbUpdateException e) when (IsIdempotencyKeyConflict(e))
+        catch (DbUpdateException exception) when (exception.InnerException is SqlException sql && _uniqueViolations.Contains(sql.Number))
         {
-            throw new DuplicateIdempotencyKeyException("An upload with this Idempotency-Key already exists.", e);
+            if (sql.Message.Contains(UploadIdempotencyKeyConfiguration.PrimaryKeyName, StringComparison.Ordinal))
+            {
+                throw new DuplicateIdempotencyKeyException("An upload with this Idempotency-Key already exists.", exception);
+            }
+
+            throw new ConflictException("The change conflicts with existing data (a name or key is already in use).", exception);
         }
 
         if (addsOutboxMessages)
@@ -36,8 +42,4 @@ internal sealed class EfUnitOfWork(DocumentIntelligenceDbContext context, Outbox
             outboxSignal.Notify();
         }
     }
-
-    private static bool IsIdempotencyKeyConflict(DbUpdateException exception) =>
-        exception.InnerException is SqlException { Number: UniqueIndexViolation or PrimaryKeyViolation } sql
-        && sql.Message.Contains(UploadIdempotencyKeyConfiguration.PrimaryKeyName, StringComparison.Ordinal);
 }

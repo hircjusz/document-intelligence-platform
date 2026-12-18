@@ -1,3 +1,4 @@
+using DocumentIntelligence.Application.Categories;
 using DocumentIntelligence.Domain.Documents;
 
 namespace DocumentIntelligence.Application.Documents.Upload;
@@ -11,6 +12,7 @@ namespace DocumentIntelligence.Application.Documents.Upload;
 public sealed class UploadDocumentHandler(
     IDocumentFileStore files,
     IDocumentRepository documents,
+    ICategoryRepository categories,
     IUploadIdempotency idempotency,
     IProcessingRequests processingRequests,
     IUnitOfWork unitOfWork,
@@ -155,7 +157,7 @@ public sealed class UploadDocumentHandler(
             {
                 errors["categoryId"] = ["The category ID is not valid."];
             }
-            else if (!await documents.CategoryExistsAsync(parsed, cancellationToken).ConfigureAwait(false))
+            else if (!await categories.ExistsAsync(parsed, cancellationToken).ConfigureAwait(false))
             {
                 errors["categoryId"] = ["The category does not exist."];
             }

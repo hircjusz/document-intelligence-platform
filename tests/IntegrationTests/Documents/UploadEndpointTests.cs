@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using DocumentIntelligence.Api.Documents;
+using DocumentIntelligence.Application.Categories;
 using DocumentIntelligence.Application.Documents;
 using DocumentIntelligence.Application.Documents.Upload;
 using DocumentIntelligence.UnitTests.Application.Upload;
@@ -188,6 +189,7 @@ public sealed class UploadEndpointTests : IClassFixture<UploadEndpointTests.Fact
             {
                 services.AddSingleton<IDocumentFileStore>(Fakes);
                 services.AddSingleton<IDocumentRepository>(Fakes);
+                services.AddSingleton<ICategoryRepository>(Fakes);
                 services.AddSingleton<IUploadIdempotency>(Fakes);
                 services.AddSingleton<IProcessingRequests>(Fakes);
                 services.AddSingleton<IUnitOfWork>(Fakes);

@@ -1,0 +1,39 @@
+# Requests for the local API (Visual Studio, Rider or the VS Code REST Client extension).
+# Start the stack and the API first; see CLAUDE.md, "Running the API against the local stack".
+@api = http://localhost:5000
+
+### Upload a PDF (put a sample.pdf next to this file); text fields must come before the file
+# @name upload
+POST {{api}}/api/documents
+Content-Type: multipart/form-data; boundary=boundary
+Idempotency-Key: sample-1
+
+--boundary
+Content-Disposition: form-data; name="title"
+
+Sample invoice
+--boundary
+Content-Disposition: form-data; name="language"
+
+pl
+--boundary
+Content-Disposition: form-data; name="file"; filename="sample.pdf"
+Content-Type: application/pdf
+
+< ./sample.pdf
+--boundary--
+
+### Status of the uploaded document
+GET {{api}}/api/documents/{{upload.response.body.$.documentId}}/status
+
+### List documents
+GET {{api}}/api/documents?sort=uploadedAt&direction=desc
+
+### Search (needs extracted text, which arrives with the OCR worker in Stage 1 task 5)
+GET {{api}}/api/search?q=faktura
+
+### Categories
+GET {{api}}/api/categories
+
+### OpenAPI document
+GET {{api}}/openapi/v1.json

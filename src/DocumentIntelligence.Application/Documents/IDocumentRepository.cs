@@ -2,14 +2,14 @@ using DocumentIntelligence.Domain.Documents;
 
 namespace DocumentIntelligence.Application.Documents;
 
-/// <summary>Loads and adds documents; changes are committed by <see cref="IUnitOfWork"/>.</summary>
+/// <summary>Loads and adds documents for commands. Changes are committed by <see cref="IUnitOfWork"/>.</summary>
 public interface IDocumentRepository
 {
     /// <summary>Returns the document, or null when it does not exist or is soft-deleted.</summary>
     Task<Document?> GetAsync(Guid id, CancellationToken cancellationToken);
 
-    void Add(Document document);
+    /// <summary>Returns the document even when it is soft-deleted (delete and restore, DOC-8).</summary>
+    Task<Document?> GetIncludingDeletedAsync(Guid id, CancellationToken cancellationToken);
 
-    /// <summary>True when a category with this ID exists.</summary>
-    Task<bool> CategoryExistsAsync(Guid categoryId, CancellationToken cancellationToken);
+    void Add(Document document);
 }

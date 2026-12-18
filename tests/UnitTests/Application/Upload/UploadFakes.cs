@@ -1,11 +1,13 @@
+using DocumentIntelligence.Application.Categories;
 using DocumentIntelligence.Application.Documents;
 using DocumentIntelligence.Application.Documents.Upload;
+using DocumentIntelligence.Domain.Categories;
 using DocumentIntelligence.Domain.Documents;
 
 namespace DocumentIntelligence.UnitTests.Application.Upload;
 
-/// <summary>In-memory stand-ins for the upload ports; SaveChanges "commits" pending changes.</summary>
-public sealed class UploadFakes : IDocumentFileStore, IDocumentRepository, IUploadIdempotency, IProcessingRequests, IUnitOfWork
+/// <summary>In-memory stand-ins for the upload ports (categories: only ExistsAsync); SaveChanges "commits" pending changes.</summary>
+public sealed class UploadFakes : IDocumentFileStore, IDocumentRepository, ICategoryRepository, IUploadIdempotency, IProcessingRequests, IUnitOfWork
 {
     private readonly List<Document> _pendingDocuments = [];
     private readonly List<Guid> _pendingRequests = [];
@@ -71,8 +73,25 @@ public sealed class UploadFakes : IDocumentFileStore, IDocumentRepository, IUplo
 
     public void Add(Document document) => _pendingDocuments.Add(document);
 
-    public Task<bool> CategoryExistsAsync(Guid categoryId, CancellationToken cancellationToken) =>
-        Task.FromResult(Categories.Contains(categoryId));
+    public Task<Document?> GetIncludingDeletedAsync(Guid id, CancellationToken cancellationToken) =>
+        Task.FromResult(Documents.GetValueOrDefault(id));
+
+    public Task<IReadOnlyList<CategoryWithCount>> ListWithCountsAsync(CancellationToken cancellationToken) =>
+        throw new NotSupportedException();
+
+    Task<Category?> ICategoryRepository.GetAsync(Guid id, CancellationToken cancellationToken) =>
+        throw new NotSupportedException();
+
+    public Task<bool> ExistsAsync(Guid id, CancellationToken cancellationToken) =>
+        Task.FromResult(Categories.Contains(id));
+
+    public Task<bool> NameExistsAsync(string name, Guid? exceptId, CancellationToken cancellationToken) =>
+        throw new NotSupportedException();
+
+    public void Add(Category category) => throw new NotSupportedException();
+
+    public Task RemoveAsync(Category category, Guid replacementId, CancellationToken cancellationToken) =>
+        throw new NotSupportedException();
 
     public Task<Guid?> FindDocumentAsync(string uploadedBy, string key, CancellationToken cancellationToken) =>
         Task.FromResult(Keys.TryGetValue((uploadedBy, key), out var id) ? id : (Guid?)null);

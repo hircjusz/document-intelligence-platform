@@ -14,7 +14,7 @@ It is a product in its own right, not a module of another system.
 
 ## Current state and focus
 
-- The .NET 10 solution skeleton exists (`DocumentIntelligence.slnx`): layered projects, architecture tests and CI (Stage 1 task 1). The local Docker Compose stack runs (task 2). Domain model (`Document`, `DocumentPage`, `Category`), EF Core migrations and the full-text index exist (task 3). `POST /api/documents` uploads a file to Blob and queues it through a transactional outbox (task 4).
+- The .NET 10 solution skeleton exists (`DocumentIntelligence.slnx`): layered projects, architecture tests and CI (Stage 1 task 1). The local Docker Compose stack runs (task 2). Domain model (`Document`, `DocumentPage`, `Category`), EF Core migrations and the full-text index exist (task 3). Read, manage and search endpoints and category CRUD exist (task 7). `POST /api/documents` uploads a file to Blob and queues it through a transactional outbox (task 4).
 - **Current focus: Stage 1, Document Processing MVP** (see Roadmap).
 - Stage 1 plan: `docs/plans/stage-1-mvp.md`; requirements: `docs/requirements/`; decisions: `docs/adr/`; AI-200 backlog: `docs/ai-200/learning-backlog.md`.
 - Commands are listed under Build and test below. Add new ones there when the task that creates them is merged; do not invent them.
@@ -29,7 +29,7 @@ dotnet build DocumentIntelligence.slnx -c Release           # warnings are error
 dotnet test --solution DocumentIntelligence.slnx -c Release # Microsoft.Testing.Platform runner (global.json)
 dotnet test --project tests/ArchitectureTests               # one test project
 dotnet format DocumentIntelligence.slnx --verify-no-changes # formatting check, as in CI
-dotnet run --project src/DocumentIntelligence.Api           # API host; OpenAPI document at /openapi/v1.json
+dotnet run --project src/DocumentIntelligence.Api           # API host (settings in user secrets, below); OpenAPI at /openapi/v1.json
 dotnet run --project src/DocumentIntelligence.Worker.Ocr    # OCR worker host (no work yet)
 dotnet tool restore                                         # local tools (dotnet-ef), from dotnet-tools.json
 ```
@@ -67,6 +67,8 @@ DOCINTEL_TEST_SERVICEBUS="Endpoint=sb://localhost;SharedAccessKeyName=RootManage
 - Package versions live only in `Directory.Packages.props` (central package management); `PackageReference` items carry no `Version`.
 - CI: `.github/workflows/ci.yml` runs restore, format check, build and test on every pull request and on pushes to `main`. Actions are pinned to commit SHAs.
 - Full-text search runs `CONTAINS` on `DocumentPages.Text`. The catalog is accent-insensitive, which folds all Polish diacritics including `ł` (spike result, ADR 0003), so search terms are passed as typed. The index uses the Polish word breaker (LCID 1045) and no stoplist. Keep the database's default collation: `FullTextSearchTests` guard the folding. Full-text DDL lives in raw SQL migrations with `suppressTransaction: true`.
+- API endpoints are minimal APIs in `src/DocumentIntelligence.Api/Endpoints`, with public contract records in `Contracts/` (enum values mapped to stable strings there). Use cases live in `Application` (`DocumentQueries`, `DocumentCommands`, `ReprocessDocument`, `DocumentContent`, `SearchService`, `CategoryService`); errors are Application exceptions (`NotFoundException`, `RequestValidationException`, `ConflictException`) mapped to problem details by `ApiExceptionHandler`.
+- Global search: `SearchQuery` turns user text into a `CONTAINS` condition (quoted text = phrase, other words ANDed, all on one page; only letters and digits reach SQL, so no full-text operators can be injected). SQL full-text picks and ranks the pages; `TextMatcher` (same case- and accent-folding, `ł` → `l`) finds offsets for match counts, snippets and highlighting.
 - Architecture tests (`tests/ArchitectureTests`) enforce ADR 0002: allowed project references per layer, no type-level dependencies across forbidden layers, no engine or vendor SDK namespaces in `Domain` or `Application`. A new project under `src/` fails the tests until it gets a rule in `Layers.cs`.
 
 ## Local stack (Docker Compose)

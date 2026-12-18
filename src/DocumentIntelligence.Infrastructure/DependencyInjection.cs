@@ -1,10 +1,14 @@
 using Azure.Messaging.ServiceBus;
+using DocumentIntelligence.Application.Categories;
 using DocumentIntelligence.Application.Documents;
 using DocumentIntelligence.Application.Documents.Upload;
+using DocumentIntelligence.Application.Search;
 using DocumentIntelligence.Infrastructure.Azure;
 using DocumentIntelligence.Infrastructure.Messaging;
 using DocumentIntelligence.Infrastructure.Outbox;
 using DocumentIntelligence.Infrastructure.Persistence;
+using DocumentIntelligence.Infrastructure.Persistence.Repositories;
+using DocumentIntelligence.Infrastructure.Search;
 using DocumentIntelligence.Infrastructure.Storage;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -20,6 +24,8 @@ namespace DocumentIntelligence.Infrastructure;
 /// </summary>
 public static class DependencyInjection
 {
+    public const string ConnectionStringName = SqlOptions.ConnectionStringName;
+
     public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration)
     {
         ArgumentNullException.ThrowIfNull(configuration);
@@ -29,6 +35,9 @@ public static class DependencyInjection
         services.AddDbContext<DocumentIntelligenceDbContext>(options =>
             options.UseSqlServer(SqlOptions.ResolveConnectionString(configuration).ConnectionString));
         services.AddScoped<IDocumentRepository, DocumentRepository>();
+        services.AddScoped<IDocumentReader, DocumentReader>();
+        services.AddScoped<ICategoryRepository, CategoryRepository>();
+        services.AddScoped<ISearchIndex, SqlFullTextSearchIndex>();
         services.AddScoped<IUploadIdempotency, UploadIdempotency>();
         services.AddScoped<IProcessingRequests, EfProcessingRequests>();
         services.AddScoped<IUnitOfWork, EfUnitOfWork>();
