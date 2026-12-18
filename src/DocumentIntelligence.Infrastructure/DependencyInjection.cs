@@ -1,6 +1,7 @@
 using Azure.Messaging.ServiceBus;
 using DocumentIntelligence.Application.Categories;
 using DocumentIntelligence.Application.Documents;
+using DocumentIntelligence.Application.Documents.Processing;
 using DocumentIntelligence.Application.Documents.Upload;
 using DocumentIntelligence.Application.Search;
 using DocumentIntelligence.Infrastructure.Azure;
@@ -10,6 +11,7 @@ using DocumentIntelligence.Infrastructure.Persistence;
 using DocumentIntelligence.Infrastructure.Persistence.Repositories;
 using DocumentIntelligence.Infrastructure.Search;
 using DocumentIntelligence.Infrastructure.Storage;
+using DocumentIntelligence.Infrastructure.TextExtraction;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -76,6 +78,24 @@ public static class DependencyInjection
             services.AddHostedService<OutboxDispatcher>();
         }
 
+        return services;
+    }
+
+    /// <summary>
+    /// Adds what the OCR worker host needs besides <see cref="AddInfrastructure"/>: the default text
+    /// extractor (Poppler and Tesseract command-line tools, ADR 0013), the processing rules and the
+    /// consumer of the processing queue.
+    /// </summary>
+    public static IServiceCollection AddProcessingWorker(this IServiceCollection services, IConfiguration configuration)
+    {
+        ArgumentNullException.ThrowIfNull(configuration);
+
+        services.Configure<ProcessingOptions>(configuration.GetSection(ProcessingOptions.SectionName));
+        services.Configure<TextExtractionOptions>(configuration.GetSection(TextExtractionOptions.SectionName));
+        services.Configure<QueueConsumerOptions>(configuration.GetSection(QueueConsumerOptions.SectionName));
+        services.AddSingleton<IProcessRunner, ProcessRunner>();
+        services.AddSingleton<ITextExtractor, CommandLineTextExtractor>();
+        services.AddHostedService<ProcessingQueueConsumer>();
         return services;
     }
 }

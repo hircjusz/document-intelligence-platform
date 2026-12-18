@@ -7,6 +7,8 @@ namespace DocumentIntelligence.Infrastructure.Persistence.Configurations;
 
 internal sealed class DocumentConfiguration : IEntityTypeConfiguration<Document>
 {
+    public const string RowVersionProperty = "RowVersion";
+
     public void Configure(EntityTypeBuilder<Document> builder)
     {
         builder.ToTable("Documents");
@@ -28,6 +30,10 @@ internal sealed class DocumentConfiguration : IEntityTypeConfiguration<Document>
         builder.PrimitiveCollection(d => d.Tags).HasField("_tags");
 
         builder.Ignore(d => d.PageCount);
+
+        // Optimistic concurrency: the worker, the stuck-document sweeper and API edits can change
+        // the same document; a stale write fails instead of overwriting (PRC-5).
+        builder.Property<byte[]>(RowVersionProperty).IsRowVersion();
 
         builder.HasOne<Category>()
             .WithMany()

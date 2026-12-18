@@ -73,6 +73,12 @@ public sealed class UploadFakes : IDocumentFileStore, IDocumentRepository, ICate
 
     public void Add(Document document) => _pendingDocuments.Add(document);
 
+    public Task<Document?> GetForProcessingAsync(Guid id, CancellationToken cancellationToken) =>
+        Task.FromResult(Documents.GetValueOrDefault(id));
+
+    public Task<IReadOnlyList<Guid>> ListStuckInProcessingAsync(DateTimeOffset startedBefore, int limit, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<Guid>>([]);
+
     public Task<Document?> GetIncludingDeletedAsync(Guid id, CancellationToken cancellationToken) =>
         Task.FromResult(Documents.GetValueOrDefault(id));
 

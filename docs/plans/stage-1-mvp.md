@@ -66,6 +66,7 @@ Result: the endpoint streams the file part with `MultipartReader` (text fields m
 ### 5. OCR worker
 
 - Spike (time-boxed): choose PDF text-layer extraction, PDF rasterisation and Tesseract binding for .NET on Linux; note the choice here or in an ADR. [ADR 0008]
+  - Result: Poppler (`pdfinfo`, `pdftotext`, `pdftoppm`) and the `tesseract` CLI from the Ubuntu packages, run as child processes; no OCR or PDF NuGet package in production code. [ADR 0013]
 - `ITextExtractor` port in `Application`; Tesseract adapter in `Infrastructure` (`pol`, `eng`). [PRC-1, PRC-3]
 - Worker: receive message, set Processing, extract per page, store pages, set Completed/Failed with neutral reasons; confidence threshold for `Unreadable`. [PRC-2, PRC-4]
 - Idempotency (processing attempt ID; replace pages in one transaction), retries, dead-letter on exhaustion. [PRC-5, PRC-6, NFR-REL-1]

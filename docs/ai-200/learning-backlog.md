@@ -34,8 +34,8 @@ Status: `todo`, `doing`, `done`.
 
 | Skill | How it is practised | Stage | Status |
 |---|---|---|---|
-| Service Bus: queues, messages | API → OCR worker queue (emulator locally) | 1 | todo |
-| Service Bus: dead-letter queue, retries | Event-driven pipeline on Basic queues (ADR 0010) | 2 | todo |
+| Service Bus: queues, messages | API → OCR worker queue (emulator locally): outbox sender in the API, peek-lock `ServiceBusProcessor` in the worker | 1 | doing |
+| Service Bus: dead-letter queue, retries | OCR worker in Stage 1: back-off, abandon, dead-letter after the last attempt; event-driven pipeline on Basic queues (ADR 0010) in Stage 2 | 1, 2 | doing |
 | Service Bus: topics, subscriptions, filters, sessions, duplicate detection | Lab on a temporary Standard namespace, deleted the same day (ADR 0010) | 2 (lab) | todo |
 | Event Grid: filters, custom events, retries | Blob events and processing milestones | 2 | todo |
 | Azure Functions: triggers and bindings, serverless APIs | Webhook delivery, DLQ alerts | 2 | todo |

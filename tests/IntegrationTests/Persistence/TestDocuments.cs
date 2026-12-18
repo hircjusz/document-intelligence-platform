@@ -21,7 +21,7 @@ internal static class TestDocuments
     public static Document Completed(params string[] pageTexts)
     {
         var document = Queued();
-        document.StartProcessing(Now);
+        document.StartProcessing(Guid.NewGuid(), Now);
         document.Complete(pageTexts, Now);
         return document;
     }
@@ -29,7 +29,7 @@ internal static class TestDocuments
     public static Document Completed(string title, Guid? categoryId, DateTimeOffset uploadedAt, params string[] pageTexts)
     {
         var document = Queued(title, uploadedAt);
-        document.StartProcessing(uploadedAt);
+        document.StartProcessing(Guid.NewGuid(), uploadedAt);
         document.Complete(pageTexts, uploadedAt);
         if (categoryId is { } id)
         {
@@ -42,7 +42,7 @@ internal static class TestDocuments
     public static Document Failed(string title, FailureReason reason)
     {
         var document = Queued(title);
-        document.StartProcessing(Now);
+        document.StartProcessing(Guid.NewGuid(), Now);
         document.Fail(reason, Now);
         return document;
     }
