@@ -4,6 +4,10 @@
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
   </ItemGroup>
   <ItemGroup>
+    <!-- In-memory upload ports, shared with the unit tests. -->
+    <Compile Include="..\UnitTests\Application\Upload\UploadFakes.cs" Link="Documents\UploadFakes.cs" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\..\src\DocumentIntelligence.Api\DocumentIntelligence.Api.csproj" />
     <ProjectReference Include="..\..\src\DocumentIntelligence.Infrastructure\DocumentIntelligence.Infrastructure.csproj" />
   </ItemGroup>

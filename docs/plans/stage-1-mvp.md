@@ -61,6 +61,8 @@
 
 **Done when:** uploading a PDF locally returns `202`, the blob exists, the row is Queued and a message is on the queue.
 
+Result: the endpoint streams the file part with `MultipartReader` (text fields must precede the file), checks the signature, and saves the document, its `ProcessDocument` outbox row and the `Idempotency-Key` in one transaction; an outbox dispatcher in the API host sends to the queue. Ports `IDocumentFileStore`, `IProcessingRequests`, `IDocumentRepository` and `IUnitOfWork` are shared with task 7. SQL in Azure uses `Authentication=Active Directory Managed Identity` with the client ID in the connection string (SqlClient obtains the token), rather than a `TokenCredential` object.
+
 ### 5. OCR worker
 
 - Spike (time-boxed): choose PDF text-layer extraction, PDF rasterisation and Tesseract binding for .NET on Linux; note the choice here or in an ADR. [ADR 0008]

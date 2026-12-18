@@ -13,7 +13,7 @@ namespace DocumentIntelligence.IntegrationTests.Api;
 
 /// <summary>
 /// The API host on the throw-away test database. Blob storage and the processing outbox
-/// (Stage 1 task 4) are replaced by in-memory fakes, so these tests need only SQL Server.
+/// are replaced by in-memory fakes, so these tests need only SQL Server.
 /// </summary>
 public sealed class ApiTestHost(SqlServerDatabase database) : WebApplicationFactory<Program>
 {
@@ -26,6 +26,7 @@ public sealed class ApiTestHost(SqlServerDatabase database) : WebApplicationFact
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseSetting($"ConnectionStrings:{DependencyInjection.ConnectionStringName}", database.ConnectionString);
+        builder.UseSetting("Outbox:Enabled", "false");
         builder.ConfigureTestServices(services =>
         {
             services.AddSingleton<IDocumentFileStore>(Files);
@@ -61,6 +62,19 @@ public sealed class ApiTestHost(SqlServerDatabase database) : WebApplicationFact
 
         public Task<Stream?> OpenReadAsync(Guid documentId, CancellationToken cancellationToken) =>
             Task.FromResult<Stream?>(_files.TryGetValue(documentId, out var content) ? new MemoryStream(content) : null);
+
+        public async Task SaveAsync(Guid documentId, Stream content, string contentType, CancellationToken cancellationToken)
+        {
+            using var buffer = new MemoryStream();
+            await content.CopyToAsync(buffer, cancellationToken);
+            _files[documentId] = buffer.ToArray();
+        }
+
+        public Task DeleteAsync(Guid documentId, CancellationToken cancellationToken)
+        {
+            _files.TryRemove(documentId, out _);
+            return Task.CompletedTask;
+        }
     }
 
     public sealed class FakeProcessingRequests : IProcessingRequests

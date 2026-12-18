@@ -61,11 +61,11 @@ public sealed record Snippet(string Text, IReadOnlyList<TextSpan> Highlights, bo
 
     // Snap to a word boundary so the snippet does not start or end mid-word, but never move far
     // (a long run without spaces, such as a URL, keeps the hard cut).
-    private const int _maxBoundaryShift = 20;
+    private const int MaxBoundaryShift = 20;
 
     private static int WordStartAtOrBefore(string text, int index)
     {
-        var limit = Math.Max(0, index - _maxBoundaryShift);
+        var limit = Math.Max(0, index - MaxBoundaryShift);
         var candidate = index;
         while (candidate > limit && !char.IsWhiteSpace(text[candidate - 1]))
         {
@@ -77,7 +77,7 @@ public sealed record Snippet(string Text, IReadOnlyList<TextSpan> Highlights, bo
 
     private static int WordEndAtOrAfter(string text, int index)
     {
-        var limit = Math.Min(text.Length, index + _maxBoundaryShift);
+        var limit = Math.Min(text.Length, index + MaxBoundaryShift);
         var candidate = index;
         while (candidate < limit && !char.IsWhiteSpace(text[candidate]))
         {

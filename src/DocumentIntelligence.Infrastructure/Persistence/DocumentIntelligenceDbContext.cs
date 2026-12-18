@@ -1,5 +1,6 @@
 using DocumentIntelligence.Domain.Categories;
 using DocumentIntelligence.Domain.Documents;
+using DocumentIntelligence.Infrastructure.Outbox;
 using Microsoft.EntityFrameworkCore;
 
 namespace DocumentIntelligence.Infrastructure.Persistence;
@@ -16,6 +17,10 @@ public sealed class DocumentIntelligenceDbContext(DbContextOptions<DocumentIntel
     public DbSet<DocumentPage> DocumentPages => Set<DocumentPage>();
 
     public DbSet<Category> Categories => Set<Category>();
+
+    internal DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
+
+    internal DbSet<UploadIdempotencyKey> UploadIdempotencyKeys => Set<UploadIdempotencyKey>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

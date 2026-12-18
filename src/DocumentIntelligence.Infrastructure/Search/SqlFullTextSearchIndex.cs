@@ -15,7 +15,7 @@ namespace DocumentIntelligence.Infrastructure.Search;
 /// </summary>
 internal sealed class SqlFullTextSearchIndex(DocumentIntelligenceDbContext context) : ISearchIndex
 {
-    private const string _matchingDocuments =
+    private const string MatchingDocuments =
         """
         SELECT p.DocumentId, d.CategoryId, MAX(ft.[RANK]) AS [Rank]
         FROM CONTAINSTABLE(dbo.DocumentPages, [Text], @condition) AS ft
@@ -37,7 +37,7 @@ internal sealed class SqlFullTextSearchIndex(DocumentIntelligenceDbContext conte
         var counts = await context.Database
             .SqlQueryRaw<CategoryCountRow>(
                 $"""
-                WITH hits AS ({_matchingDocuments})
+                WITH hits AS ({MatchingDocuments})
                 SELECT hits.CategoryId, c.Name, COUNT(*) AS [Count]
                 FROM hits LEFT JOIN dbo.Categories AS c ON c.Id = hits.CategoryId
                 GROUP BY hits.CategoryId, c.Name
@@ -53,7 +53,7 @@ internal sealed class SqlFullTextSearchIndex(DocumentIntelligenceDbContext conte
         var ranked = await context.Database
             .SqlQueryRaw<RankedDocumentRow>(
                 $"""
-                WITH hits AS ({_matchingDocuments})
+                WITH hits AS ({MatchingDocuments})
                 SELECT DocumentId, [Rank] FROM hits
                 WHERE @categoryId IS NULL OR CategoryId = @categoryId
                 ORDER BY [Rank] DESC, DocumentId
