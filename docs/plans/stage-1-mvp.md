@@ -37,7 +37,7 @@
 - `.env.example` with non-secret defaults; real values via user secrets. Emulators use connection strings locally; Azure uses managed identity instead (ADR 0012).
 - Record `docker compose up` and connection settings in CLAUDE.md. [NFR-OPS-4]
 
-**Done when:** `docker compose up` starts all services and a smoke script confirms full-text is installed (`SELECT FULLTEXTSERVERPROPERTY('IsFullTextInstalled')` returns 1).
+**Done when:** `docker compose up` starts all services and a smoke script confirms full-text is installed (`SELECT SERVERPROPERTY('IsFullTextInstalled')` returns 1).
 
 ### 3. Domain model and database
 
