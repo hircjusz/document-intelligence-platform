@@ -1,0 +1,56 @@
+# Local development stack: SQL Server 2025 with Full-Text Search, Azurite (Blob)
+# and the Service Bus emulator. Usage and connection settings: CLAUDE.md, "Local stack".
+#   cp .env.example .env   # then set ACCEPT_EULA=Y
+#   docker compose up -d --build
+#   ./scripts/smoke-local-stack.sh   (or scripts/smoke-local-stack.ps1)
+name: docintel
+
+services:
+  sqlserver:
+    build:
+      context: infrastructure/docker/sqlserver
+    image: docintel-sqlserver:local
+    environment:
+      ACCEPT_EULA: ${ACCEPT_EULA:?Set ACCEPT_EULA=Y in .env (see .env.example)}
+      MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env (see .env.example)}
+      MSSQL_PID: Developer
+    ports:
+      - "127.0.0.1:${SQL_PORT:-1433}:1433"
+    volumes:
+      - sqlserver-data:/var/opt/mssql
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -Q \"SELECT 1\" -b -o /dev/null"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 20s
+
+  azurite:
+    image: mcr.microsoft.com/azure-storage/azurite:3.38.0
+    command: ["azurite-blob", "--blobHost", "0.0.0.0", "--location", "/data"]
+    ports:
+      - "127.0.0.1:${AZURITE_BLOB_PORT:-10000}:10000"
+    volumes:
+      - azurite-data:/data
+
+  servicebus:
+    image: mcr.microsoft.com/azure-messaging/servicebus-emulator:2.0.1
+    environment:
+      ACCEPT_EULA: ${ACCEPT_EULA:?Set ACCEPT_EULA=Y in .env (see .env.example)}
+      # The emulator keeps its state in the same SQL Server container, in its
+      # own databases (SbGatewayDatabase, SbMessageContainerDatabase*).
+      SQL_SERVER: sqlserver
+      MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env (see .env.example)}
+      EMULATOR_HTTP_PORT: 5300
+    volumes:
+      - ./infrastructure/docker/servicebus-emulator/Config.json:/ServiceBus_Emulator/ConfigFiles/Config.json:ro
+    ports:
+      - "127.0.0.1:${SERVICEBUS_AMQP_PORT:-5672}:5672"
+      - "127.0.0.1:${SERVICEBUS_HTTP_PORT:-5300}:5300"
+    depends_on:
+      sqlserver:
+        condition: service_healthy
+
+volumes:
+  sqlserver-data:
+  azurite-data:

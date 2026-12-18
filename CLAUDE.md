@@ -14,7 +14,7 @@ It is a product in its own right, not a module of another system.
 
 ## Current state and focus
 
-- The .NET 10 solution skeleton exists (`DocumentIntelligence.slnx`): empty layered projects, architecture tests and CI (Stage 1 task 1). No features yet.
+- The .NET 10 solution skeleton exists (`DocumentIntelligence.slnx`): empty layered projects, architecture tests and CI (Stage 1 task 1). The local Docker Compose stack runs (task 2). No features yet.
 - **Current focus: Stage 1, Document Processing MVP** (see Roadmap).
 - Stage 1 plan: `docs/plans/stage-1-mvp.md`; requirements: `docs/requirements/`; decisions: `docs/adr/`; AI-200 backlog: `docs/ai-200/learning-backlog.md`.
 - Commands are listed under Build and test below. Add new ones there when the task that creates them is merged; do not invent them.
@@ -37,6 +37,31 @@ dotnet run --project src/DocumentIntelligence.Worker.Ocr    # OCR worker host (n
 - Package versions live only in `Directory.Packages.props` (central package management); `PackageReference` items carry no `Version`.
 - CI: `.github/workflows/ci.yml` runs restore, format check, build and test on every pull request and on pushes to `main`. Actions are pinned to commit SHAs.
 - Architecture tests (`tests/ArchitectureTests`) enforce ADR 0002: allowed project references per layer, no type-level dependencies across forbidden layers, no engine or vendor SDK namespaces in `Domain` or `Application`. A new project under `src/` fails the tests until it gets a rule in `Layers.cs`.
+
+## Local stack (Docker Compose)
+
+Requires Docker with Compose v2 (Docker Desktop on Windows). Run from the repository root.
+
+```bash
+cp .env.example .env                        # once; then set ACCEPT_EULA=Y (SQL Server and emulator licences)
+docker compose up -d --build                # first run builds the SQL Server image with FTS (~700 MB download)
+./scripts/smoke-local-stack.sh              # or ./scripts/smoke-local-stack.ps1 (PowerShell 7)
+docker compose logs -f servicebus           # follow one service
+docker compose down                         # stop; data stays in named volumes
+docker compose down --volumes               # stop and delete all local data
+```
+
+| Service | Host endpoint | Local connection setting |
+|---|---|---|
+| SQL Server 2025 + Full-Text Search (`sqlserver`) | `localhost,1433` | `Server=localhost,1433;Database=DocumentIntelligence;User ID=sa;Password=<MSSQL_SA_PASSWORD>;Encrypt=True;TrustServerCertificate=True` |
+| Azurite, Blob only (`azurite`) | `http://127.0.0.1:10000` | `UseDevelopmentStorage=true` |
+| Service Bus emulator (`servicebus`), queue `document-processing` | AMQP `localhost:5672`, health and management `http://localhost:5300` | `Endpoint=sb://localhost;SharedAccessKeyName=RootManageSharedAccessKey;SharedAccessKey=SAS_KEY_VALUE;UseDevelopmentEmulator=true;` (administration client: `sb://localhost:5300`) |
+
+- The `DocumentIntelligence` database is created by the EF Core migrations (task 3).
+- Ports bind to `127.0.0.1` only and can be changed in `.env`. The connection settings are for the local emulators only and go in user secrets or environment variables, never in `appsettings.json`; Azure uses managed identities (ADR 0012).
+- The SQL image (`infrastructure/docker/sqlserver/Dockerfile`) pins the base image tag and the `mssql-server`/`mssql-server-fts` package build together; bump them together as the Dockerfile describes.
+- The Service Bus emulator keeps its state in the same SQL Server container (databases `SbGatewayDatabase`, `SbMessageContainerDatabase*`). Queues are declared in `infrastructure/docker/servicebus-emulator/Config.json` (the emulator accepts only the namespace name `sbemulatorns`) and created when the emulator starts, so restart it after editing (`docker compose restart servicebus`).
+- CI: `.github/workflows/local-stack.yml` builds the stack and runs both smoke scripts when any of these files change.
 
 ## Tech rules
 
@@ -115,7 +140,7 @@ tests/
   ArchitectureTests/         layer-boundary rules
 infrastructure/
   terraform/                 Azure resources as code
-  docker/                    Dockerfiles for API and workers
+  docker/                    Dockerfiles for API and workers; local SQL Server image, emulator config
   kubernetes/                AKS manifests (stage 4, lab only)
 docs/
   requirements/              what the platform must do: features, client needs, acceptance criteria, NFRs
@@ -125,7 +150,9 @@ docs/
   deploy/                    Azure setup, environments, runbooks, cost notes
   business/                  positioning, clients, offer, pricing
   ai-200/                    AI-200 learning backlog, skills mapped to features
-docker-compose.yml           local dev stack (added with the first runnable service)
+docker-compose.yml           local dev stack: SQL Server 2025 + FTS, Azurite, Service Bus emulator
+.env.example                 settings for docker-compose.yml (copy to .env)
+scripts/                     developer scripts (local stack smoke test)
 ```
 
 Where to put new material:
