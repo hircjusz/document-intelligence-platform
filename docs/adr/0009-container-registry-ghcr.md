@@ -14,7 +14,7 @@ The cost rule (ADR 0007) favours GHCR. The learning goal needs hands-on ACR, but
 
 ## Decision
 
-- The product uses **GHCR in all stages.** CI builds and pushes `ghcr.io/<owner>/document-intelligence-api` and `.../worker-ocr`, tagged with the commit SHA. Container Apps pull with a read-only registry credential stored as a Container Apps secret (or the packages are public if the owner prefers).
+- The product uses **GHCR in all stages.** CI builds and pushes `ghcr.io/<owner>/document-intelligence-api`, `.../document-intelligence-worker-ocr` and `.../document-intelligence-migrations`, tagged with the commit SHA (`sha-<full SHA>`, the tag deployments use), plus a moving `main` tag and version tags for `v*` git tags; no `latest`. Workflow and details: [docs/deploy/container-images.md](../deploy/container-images.md). Container Apps pull with a read-only registry credential stored as a Container Apps secret (or the packages are public if the owner prefers).
 - **ACR is practised in a time-boxed lab** in Stage 4: create an ACR Basic registry, import or build the same images with ACR Tasks, pull them with Managed Identity into a throwaway container app or the AKS lab, then delete the registry. Notes go in `docs/ai-200/`.
 
 ## Alternatives considered
