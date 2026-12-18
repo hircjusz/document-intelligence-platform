@@ -198,6 +198,16 @@ public sealed class Document
         ProcessedAt = null;
     }
 
+    /// <summary>Changes the title (DET-3 edit metadata). The title is required and trimmed.</summary>
+    public void Rename(string title) => Title = RequireText(title, MaxTitleLength, nameof(title));
+
+    /// <summary>Replaces the tags; blank and duplicate (case-insensitive) tags are dropped.</summary>
+    public void ChangeTags(IEnumerable<string> tags)
+    {
+        ArgumentNullException.ThrowIfNull(tags);
+        _tags = NormalizeTags(tags);
+    }
+
     /// <summary>Sets a category chosen by a user; automatic classification will not overwrite it.</summary>
     public void ChangeCategory(Guid categoryId)
     {

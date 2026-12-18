@@ -217,4 +217,35 @@ public sealed class DocumentTests
         Assert.False(document.IsDeleted);
         Assert.Null(document.DeletedAt);
     }
+
+    [Fact]
+    public void Rename_trims_the_new_title()
+    {
+        var document = NewDocument();
+
+        document.Rename("  Umowa najmu ");
+
+        Assert.Equal("Umowa najmu", document.Title);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void Rename_requires_a_title(string title)
+    {
+        var document = NewDocument();
+
+        Assert.Throws<ArgumentException>(() => document.Rename(title));
+        Assert.Equal("Invoice 12/2026", document.Title);
+    }
+
+    [Fact]
+    public void Change_tags_replaces_them_and_drops_blank_and_duplicate_tags()
+    {
+        var document = NewDocument();
+
+        document.ChangeTags(["legal", " LEGAL", " ", "2027"]);
+
+        Assert.Equal(["legal", "2027"], document.Tags);
+    }
 }
