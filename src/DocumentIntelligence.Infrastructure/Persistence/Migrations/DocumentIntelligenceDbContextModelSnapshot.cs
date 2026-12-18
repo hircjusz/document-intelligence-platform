@@ -191,6 +191,72 @@ namespace DocumentIntelligence.Infrastructure.Persistence.Migrations
                     b.ToTable("DocumentPages", (string)null);
                 });
 
+            modelBuilder.Entity("DocumentIntelligence.Infrastructure.Outbox.OutboxMessage", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("int");
+
+                    b.Property<string>("CorrelationId")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("LastError")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<string>("Payload")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTimeOffset?>("SentAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedAt")
+                        .HasDatabaseName("IX_OutboxMessages_Unsent")
+                        .HasFilter("[SentAt] IS NULL");
+
+                    b.ToTable("OutboxMessages", (string)null);
+                });
+
+            modelBuilder.Entity("DocumentIntelligence.Infrastructure.Persistence.UploadIdempotencyKey", b =>
+                {
+                    b.Property<string>("UploadedBy")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("Key")
+                        .HasMaxLength(100)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(100)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid>("DocumentId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("UploadedBy", "Key")
+                        .HasName("PK_UploadIdempotencyKeys");
+
+                    b.HasIndex("DocumentId");
+
+                    b.ToTable("UploadIdempotencyKeys", (string)null);
+                });
+
             modelBuilder.Entity("DocumentIntelligence.Domain.Documents.Document", b =>
                 {
                     b.HasOne("DocumentIntelligence.Domain.Categories.Category", null)
@@ -203,6 +269,15 @@ namespace DocumentIntelligence.Infrastructure.Persistence.Migrations
                 {
                     b.HasOne("DocumentIntelligence.Domain.Documents.Document", null)
                         .WithMany("Pages")
+                        .HasForeignKey("DocumentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("DocumentIntelligence.Infrastructure.Persistence.UploadIdempotencyKey", b =>
+                {
+                    b.HasOne("DocumentIntelligence.Domain.Documents.Document", null)
+                        .WithMany()
                         .HasForeignKey("DocumentId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();

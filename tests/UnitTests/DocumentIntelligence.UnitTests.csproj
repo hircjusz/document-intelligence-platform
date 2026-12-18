@@ -1,7 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- Domain and application logic, no I/O. -->
+  <!-- Domain and application logic and adapter configuration, no I/O. -->
   <ItemGroup>
     <ProjectReference Include="..\..\src\DocumentIntelligence.Domain\DocumentIntelligence.Domain.csproj" />
     <ProjectReference Include="..\..\src\DocumentIntelligence.Application\DocumentIntelligence.Application.csproj" />
+    <!-- Configuration of the adapters only (ADR 0012); nothing here connects to a service. -->
+    <ProjectReference Include="..\..\src\DocumentIntelligence.Infrastructure\DocumentIntelligence.Infrastructure.csproj" />
   </ItemGroup>
 </Project>

@@ -14,7 +14,7 @@ It is a product in its own right, not a module of another system.
 
 ## Current state and focus
 
-- The .NET 10 solution skeleton exists (`DocumentIntelligence.slnx`): layered projects, architecture tests and CI (Stage 1 task 1). The local Docker Compose stack runs (task 2). Domain model (`Document`, `DocumentPage`, `Category`), EF Core migrations and the full-text index exist (task 3). No endpoints yet.
+- The .NET 10 solution skeleton exists (`DocumentIntelligence.slnx`): layered projects, architecture tests and CI (Stage 1 task 1). The local Docker Compose stack runs (task 2). Domain model (`Document`, `DocumentPage`, `Category`), EF Core migrations and the full-text index exist (task 3). `POST /api/documents` uploads a file to Blob and queues it through a transactional outbox (task 4).
 - **Current focus: Stage 1, Document Processing MVP** (see Roadmap).
 - Stage 1 plan: `docs/plans/stage-1-mvp.md`; requirements: `docs/requirements/`; decisions: `docs/adr/`; AI-200 backlog: `docs/ai-200/learning-backlog.md`.
 - Commands are listed under Build and test below. Add new ones there when the task that creates them is merged; do not invent them.
@@ -29,7 +29,7 @@ dotnet build DocumentIntelligence.slnx -c Release           # warnings are error
 dotnet test --solution DocumentIntelligence.slnx -c Release # Microsoft.Testing.Platform runner (global.json)
 dotnet test --project tests/ArchitectureTests               # one test project
 dotnet format DocumentIntelligence.slnx --verify-no-changes # formatting check, as in CI
-dotnet run --project src/DocumentIntelligence.Api           # API host (no endpoints yet)
+dotnet run --project src/DocumentIntelligence.Api           # API host; OpenAPI document at /openapi/v1.json
 dotnet run --project src/DocumentIntelligence.Worker.Ocr    # OCR worker host (no work yet)
 dotnet tool restore                                         # local tools (dotnet-ef), from dotnet-tools.json
 ```
@@ -47,6 +47,22 @@ DOCINTEL_TEST_SQL="Server=localhost,1433;User ID=sa;Password=<MSSQL_SA_PASSWORD>
   dotnet test --project tests/IntegrationTests
 ```
 
+Running the API against the local stack (settings in user secrets, never in `appsettings.json`):
+
+```bash
+dotnet user-secrets set "ConnectionStrings:DocumentIntelligence" "Server=localhost,1433;Database=DocumentIntelligence;User ID=sa;Password=<MSSQL_SA_PASSWORD>;Encrypt=True;TrustServerCertificate=True" --project src/DocumentIntelligence.Api
+dotnet user-secrets set "Storage:Blob:ConnectionString" "UseDevelopmentStorage=true" --project src/DocumentIntelligence.Api
+dotnet user-secrets set "Messaging:ServiceBus:ConnectionString" "Endpoint=sb://localhost;SharedAccessKeyName=RootManageSharedAccessKey;SharedAccessKey=SAS_KEY_VALUE;UseDevelopmentEmulator=true;" --project src/DocumentIntelligence.Api
+dotnet run --project src/DocumentIntelligence.Api
+curl -i -F title="Test invoice" -F language=pl -F file=@invoice.pdf http://localhost:5000/api/documents   # 202 {documentId, status: Queued}
+# integration tests for the upload against the stack also need (besides DOCINTEL_TEST_SQL):
+DOCINTEL_TEST_BLOB="UseDevelopmentStorage=true" \
+DOCINTEL_TEST_SERVICEBUS="Endpoint=sb://localhost;SharedAccessKeyName=RootManageSharedAccessKey;SharedAccessKey=SAS_KEY_VALUE;UseDevelopmentEmulator=true;" \
+  dotnet test --project tests/IntegrationTests
+```
+
+- Upload (`POST /api/documents`): the endpoint reads the multipart body with `MultipartReader` and streams the file to Blob, so text fields must come before the `file` part. Type is checked by content signature (PDF, PNG, JPEG, TIFF), size limit `Uploads:MaxFileSizeBytes` (50 MB). The document row, its `ProcessDocument` outbox row and the optional `Idempotency-Key` commit in one `SaveChanges`; `OutboxDispatcher` (API host) sends outbox rows to the `document-processing` queue right after the commit and on a poll interval (`Outbox:*`). Messages may be sent twice; consumers must be idempotent.
+- Adapter configuration (ADR 0012): a connection string wins when set (local emulators); otherwise endpoint plus `ManagedIdentityClientId` (Azure): `Storage:Blob:ServiceUri`, `Messaging:ServiceBus:FullyQualifiedNamespace`, `Sql:Server` (+ `Sql:Database`). Missing settings fail on first use with a message naming the keys.
 - Shared build settings: `Directory.Build.props` (nullable, implicit usings, warnings as errors, `latest-recommended` analyzers, code style enforced in build). Test settings: `tests/Directory.Build.props` (xUnit v3 on Microsoft.Testing.Platform).
 - Package versions live only in `Directory.Packages.props` (central package management); `PackageReference` items carry no `Version`.
 - CI: `.github/workflows/ci.yml` runs restore, format check, build and test on every pull request and on pushes to `main`. Actions are pinned to commit SHAs.

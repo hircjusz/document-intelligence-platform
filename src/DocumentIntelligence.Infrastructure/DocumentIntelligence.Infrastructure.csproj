@@ -1,9 +1,18 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!-- Adapters (Azure SQL, Blob, Service Bus, OCR engines) implementing Application ports (ADR 0002, ADR 0008). -->
   <ItemGroup>
+    <PackageReference Include="Azure.Identity" />
+    <PackageReference Include="Azure.Messaging.ServiceBus" />
+    <PackageReference Include="Azure.Storage.Blobs" />
+    <PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" />
+    <PackageReference Include="Microsoft.Extensions.Options.ConfigurationExtensions" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" />
     <!-- Design-time services for `dotnet ef migrations add`; not copied to consumers. -->
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" PrivateAssets="all" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="DocumentIntelligence.UnitTests" />
+    <InternalsVisibleTo Include="DocumentIntelligence.IntegrationTests" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\DocumentIntelligence.Application\DocumentIntelligence.Application.csproj" />

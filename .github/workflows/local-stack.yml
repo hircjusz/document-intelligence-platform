@@ -2,7 +2,8 @@ name: Local stack
 
 # Builds and starts docker-compose.yml, runs the smoke scripts (Stage 1 task 2)
 # and then the integration tests against the stack, including the full-text
-# and Polish diacritics tests (Stage 1 task 3). Runs only when the stack, the
+# and Polish diacritics tests (Stage 1 task 3) and the upload endpoint against
+# SQL Server, Azurite and the Service Bus emulator (Stage 1 task 4). Runs only when the stack, the
 # production code or the integration tests change, because the SQL Server
 # image build downloads about 700 MB.
 on:
@@ -69,6 +70,8 @@ jobs:
         run: |
           set -a; source .env; set +a
           export DOCINTEL_TEST_SQL="Server=localhost,${SQL_PORT};User ID=sa;Password=${MSSQL_SA_PASSWORD};Encrypt=True;TrustServerCertificate=True"
+          export DOCINTEL_TEST_BLOB="UseDevelopmentStorage=true"
+          export DOCINTEL_TEST_SERVICEBUS="Endpoint=sb://localhost;SharedAccessKeyName=RootManageSharedAccessKey;SharedAccessKey=SAS_KEY_VALUE;UseDevelopmentEmulator=true;"
           export DOCINTEL_REQUIRE_SQL=true
           dotnet test --project tests/IntegrationTests --configuration Release --report-xunit-trx --results-directory TestResults
 
