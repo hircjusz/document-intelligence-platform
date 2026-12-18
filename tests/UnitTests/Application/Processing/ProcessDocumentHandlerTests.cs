@@ -1,3 +1,4 @@
+using DocumentIntelligence.Application.Classification;
 using DocumentIntelligence.Application.Common;
 using DocumentIntelligence.Application.Documents;
 using DocumentIntelligence.Application.Documents.Processing;
@@ -212,6 +213,99 @@ public sealed class ProcessDocumentHandlerTests
     }
 
     [Fact]
+    public async Task A_completed_document_gets_the_detected_category()
+    {
+        var document = _fakes.AddQueued();
+        _fakes.Extract = (_, _) => Task.FromResult(ProcessingFakes.Pages(
+            ("Faktura VAT nr 2026/12/001", TextSource.TextLayer, 1),
+            ("NIP 123-456-78-90", TextSource.TextLayer, 1)));
+
+        var outcome = await HandleAsync(document);
+
+        Assert.Equal(["Faktura VAT nr 2026/12/001", "NIP 123-456-78-90"], Assert.Single(_fakes.Classified));
+        Assert.Equal(ProcessingFakes.InvoicesId, document.CategoryId);
+        Assert.Equal(CategorySource.Automatic, document.CategorySource);
+        Assert.Equal(0.75, document.CategoryConfidence);
+        Assert.Equal(new ClassificationResult(ProcessingFakes.InvoicesId, 0.75), outcome.Category);
+    }
+
+    [Fact]
+    public async Task A_category_chosen_by_the_user_is_kept_and_not_classified()
+    {
+        var document = _fakes.AddQueued();
+        var chosen = Guid.NewGuid();
+        document.ChangeCategory(chosen);
+
+        var outcome = await HandleAsync(document);
+
+        Assert.Equal(ProcessingResult.Completed, outcome.Result);
+        Assert.Empty(_fakes.Classified);
+        Assert.Null(outcome.Category);
+        Assert.Equal(chosen, document.CategoryId);
+        Assert.Equal(CategorySource.User, document.CategorySource);
+        Assert.Null(document.CategoryConfidence);
+    }
+
+    [Fact]
+    public async Task An_unreadable_document_is_not_classified()
+    {
+        var document = _fakes.AddQueued();
+        _fakes.Extract = (_, _) => Task.FromResult(ProcessingFakes.Pages(("x", TextSource.Recognition, 0.9)));
+
+        var outcome = await HandleAsync(document);
+
+        Assert.Equal(ProcessingResult.Failed, outcome.Result);
+        Assert.Empty(_fakes.Classified);
+        Assert.Null(document.CategoryId);
+    }
+
+    [Fact]
+    public async Task A_category_chosen_by_the_user_during_processing_wins()
+    {
+        var document = _fakes.AddQueued();
+        var chosen = Guid.NewGuid();
+        Guid? attempt = null;
+        _fakes.BeforeSave = d => attempt ??= d?.ProcessingAttemptId;
+        _fakes.Extract = (_, _) =>
+        {
+            _fakes.SaveFailures.Enqueue(new ConcurrencyConflictException());
+            return Task.FromResult(ProcessingFakes.Pages(("Faktura VAT nr 1, termin płatności 14 dni", TextSource.TextLayer, 1)));
+        };
+        var fresh = document;
+        _fakes.Reload = () =>
+        {
+            var copy = ProcessingFakes.NewDocument(id: document.Id);
+            copy.StartProcessing(attempt!.Value, ProcessingFakes.Now);
+            copy.ChangeCategory(chosen);
+            fresh = copy;
+            return copy;
+        };
+
+        var outcome = await HandleAsync(document);
+
+        Assert.Equal(ProcessingResult.Completed, outcome.Result);
+        Assert.Null(outcome.Category);
+        Assert.Equal(chosen, fresh.CategoryId);
+        Assert.Equal(CategorySource.User, fresh.CategorySource);
+    }
+
+    [Fact]
+    public async Task Processing_again_replaces_an_automatic_category()
+    {
+        var document = _fakes.AddQueued();
+        await HandleAsync(document);
+        var contractsId = Guid.NewGuid();
+        _fakes.Classify = _ => new ClassificationResult(contractsId, 0.5);
+
+        document.Reprocess();
+        await HandleAsync(document);
+
+        Assert.Equal(contractsId, document.CategoryId);
+        Assert.Equal(CategorySource.Automatic, document.CategorySource);
+        Assert.Equal(0.5, document.CategoryConfidence);
+    }
+
+    [Fact]
     public async Task Failing_after_retries_marks_a_processing_document_failed()
     {
         var document = _fakes.AddQueued();
@@ -239,5 +333,5 @@ public sealed class ProcessDocumentHandlerTests
         Handler().HandleAsync(new ProcessDocument(document.Id, Guid.NewGuid(), ProcessingFakes.Now), Cancellation);
 
     private ProcessDocumentHandler Handler() =>
-        new(_fakes, _fakes, _fakes, _fakes, Options.Create(_options), TimeProvider.System);
+        new(_fakes, _fakes, _fakes, _fakes, _fakes, Options.Create(_options), TimeProvider.System);
 }

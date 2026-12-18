@@ -1,5 +1,6 @@
 using Azure.Messaging.ServiceBus;
 using DocumentIntelligence.Application;
+using DocumentIntelligence.Application.Classification;
 using DocumentIntelligence.Application.Documents;
 using DocumentIntelligence.Application.Documents.Processing;
 using DocumentIntelligence.Domain.Documents;
@@ -88,6 +89,7 @@ public sealed class ProcessingQueueConsumerRetryTests : IAsyncDisposable
         services.AddSingleton<IDocumentFileStore>(_fakes);
         services.AddSingleton<IUnitOfWork>(_fakes);
         services.AddSingleton<ITextExtractor>(_fakes);
+        services.AddSingleton<IDocumentClassifier>(_fakes);
         services.AddSingleton(TimeProvider.System);
         services.AddDocumentProcessing();
         var provider = services.BuildServiceProvider();

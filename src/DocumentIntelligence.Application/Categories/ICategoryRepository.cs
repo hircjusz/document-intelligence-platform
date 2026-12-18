@@ -8,6 +8,9 @@ public interface ICategoryRepository
     /// <summary>All categories ordered by name, each with the number of documents in it (deleted ones excluded).</summary>
     Task<IReadOnlyList<CategoryWithCount>> ListWithCountsAsync(CancellationToken cancellationToken);
 
+    /// <summary>All categories, untracked, for read-only use such as classification (PRC-8).</summary>
+    Task<IReadOnlyList<Category>> ListAsync(CancellationToken cancellationToken);
+
     Task<Category?> GetAsync(Guid id, CancellationToken cancellationToken);
 
     Task<bool> ExistsAsync(Guid id, CancellationToken cancellationToken);

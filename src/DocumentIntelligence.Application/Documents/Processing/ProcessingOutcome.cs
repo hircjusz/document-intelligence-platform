@@ -1,3 +1,4 @@
+using DocumentIntelligence.Application.Classification;
 using DocumentIntelligence.Domain.Documents;
 
 namespace DocumentIntelligence.Application.Documents.Processing;
@@ -24,7 +25,12 @@ public enum ProcessingResult
 /// <param name="Result">What happened.</param>
 /// <param name="PageCount">Pages stored, when Completed.</param>
 /// <param name="FailureReason">The reason, when Failed.</param>
-public sealed record ProcessingOutcome(ProcessingResult Result, int PageCount = 0, FailureReason? FailureReason = null)
+/// <param name="Category">The automatic category applied, when Completed; null when a user chose the category.</param>
+public sealed record ProcessingOutcome(
+    ProcessingResult Result,
+    int PageCount = 0,
+    FailureReason? FailureReason = null,
+    ClassificationResult? Category = null)
 {
     /// <summary>An outcome without pages or a failure reason.</summary>
     public static ProcessingOutcome Of(ProcessingResult result) => new(result);

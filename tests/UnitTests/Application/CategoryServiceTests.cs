@@ -98,6 +98,9 @@ public sealed class CategoryServiceTests
         public Task<IReadOnlyList<CategoryWithCount>> ListWithCountsAsync(CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlyList<CategoryWithCount>>([.. _items.Select(c => new CategoryWithCount(c, 0))]);
 
+        public Task<IReadOnlyList<Category>> ListAsync(CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<Category>>([.. _items]);
+
         public Task<Category?> GetAsync(Guid id, CancellationToken cancellationToken) =>
             Task.FromResult(_items.SingleOrDefault(c => c.Id == id));
 
