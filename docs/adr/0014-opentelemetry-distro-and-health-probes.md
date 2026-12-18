@@ -32,6 +32,6 @@ Container Apps probes are HTTP or TCP only (no exec), and the worker had no HTTP
 
 - One telemetry setup for every host; future workers get it by calling `AddServiceDefaults`.
 - NFR-OPS-2 is met with OpenTelemetry from Stage 1; Stage 5 adds custom metrics, KQL queries and workbooks on top rather than replacing the SDK.
-- The distro sends its own usage statistics (SDK stats) to Microsoft when it is on; `APPLICATIONINSIGHTS_SDKSTATS_DISABLED=true` turns that off.
+- The distro sends its own usage statistics (SDK stats) to Microsoft when it is on; `APPLICATIONINSIGHTS_SDKSTATS_DISABLED=true` and `APPLICATIONINSIGHTS_STATSBEAT_DISABLED=true` (process environment variables, not configuration keys) turn that off.
 - Readiness opens a database connection on every probe while a replica runs. Replicas scale to zero, so this does not keep the free-tier database awake when the platform is idle; probe periods and failure thresholds in Terraform (task 13) must allow for the database resuming from auto-pause.
 - `DocumentIntelligence.ServiceDefaults` is a new project with its own rule in the architecture tests.
