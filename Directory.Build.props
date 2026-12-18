@@ -13,5 +13,10 @@
     <Deterministic>true</Deterministic>
     <ContinuousIntegrationBuild Condition="'$(CI)' == 'true'">true</ContinuousIntegrationBuild>
     <RestorePackagesWithLockFile>false</RestorePackagesWithLockFile>
+    <!-- This repository uses SHA-256 git object IDs, which Source Link does not support yet
+         (it rejects 64-character commit hashes). Nothing is published as a NuGet package,
+         so Source Link is off until it supports SHA-256. -->
+    <EnableSourceLink>false</EnableSourceLink>
+    <EnableSourceControlManagerQueries>false</EnableSourceControlManagerQueries>
   </PropertyGroup>
 </Project>
