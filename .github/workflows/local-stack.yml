@@ -3,7 +3,9 @@ name: Local stack
 # Builds and starts docker-compose.yml, runs the smoke scripts (Stage 1 task 2)
 # and then the integration tests against the stack, including the full-text
 # and Polish diacritics tests (Stage 1 task 3) and the upload endpoint against
-# SQL Server, Azurite and the Service Bus emulator (Stage 1 task 4). Runs only when the stack, the
+# SQL Server, Azurite and the Service Bus emulator (Stage 1 task 4). A second job builds the
+# container images of the platform (Stage 1 task 11), runs them in the compose profile
+# "app" and pushes a PDF through upload, OCR and search. Runs only when the stack, the
 # production code or the integration tests change, because the SQL Server
 # image build downloads about 700 MB.
 on:
@@ -11,10 +13,10 @@ on:
     paths: &stack-paths
       - docker-compose.yml
       - .env.example
-      - infrastructure/docker/sqlserver/**
-      - infrastructure/docker/servicebus-emulator/**
+      - infrastructure/docker/**
       - scripts/smoke-local-stack.*
-      - infrastructure/docker/worker-ocr/**
+      - scripts/smoke-app.*
+      - dotnet-tools.json
       - .dockerignore
       - .github/workflows/local-stack.yml
       - src/**
@@ -99,22 +101,52 @@ jobs:
         if: always()
         run: docker compose down --volumes
 
-  worker-image:
-    name: OCR worker image
+  # A job of its own: the SQL Server image, the test build and the three app images
+  # together fill the disk of one hosted runner.
+  app-images:
+    name: App images in the compose profile
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      # The build fails if Tesseract lacks the pol or eng language data.
-      - name: Build the OCR worker image
-        run: docker build -f infrastructure/docker/worker-ocr/Dockerfile -t docintel-worker-ocr:ci .
-
-      - name: Check the tools in the image run as the app user
+      - name: Create .env (accepts the SQL Server and emulator licence terms for this test run)
         run: |
-          docker run --rm --entrypoint tesseract docintel-worker-ocr:ci --list-langs
-          docker run --rm --entrypoint pdftotext docintel-worker-ocr:ci -v
-          test "$(docker run --rm --entrypoint id docintel-worker-ocr:ci -u)" != "0"
+          cp .env.example .env
+          sed -i 's/^ACCEPT_EULA=.*/ACCEPT_EULA=Y/' .env
+
+      # The worker image build fails if Tesseract lacks the pol or eng language data.
+      - name: Build the app images (migrations, API, OCR worker)
+        run: docker compose --profile app build migrations api worker-ocr
+
+      - name: Check the images run as a non-root user and the worker has its tools
+        run: |
+          for image in docintel-migrations:local docintel-api:local docintel-worker-ocr:local; do
+            user="$(docker inspect --format '{{.Config.User}}' "$image")"
+            echo "$image runs as user '$user'"
+            if [[ -z "$user" || "$user" == "0" || "$user" == "root" ]]; then exit 1; fi
+          done
+          docker run --rm --entrypoint tesseract docintel-worker-ocr:local --list-langs
+          docker run --rm --entrypoint pdftotext docintel-worker-ocr:local -v
+          test "$(docker run --rm --entrypoint id docintel-worker-ocr:local -u)" != "0"
+
+      - name: Start the stack and the app containers (profile app)
+        run: docker compose --profile app up -d --build
+
+      - name: App smoke test (bash)
+        run: ./scripts/smoke-app.sh
+
+      - name: App smoke test (PowerShell)
+        shell: pwsh
+        run: ./scripts/smoke-app.ps1
+
+      - name: Show service logs
+        if: failure()
+        run: docker compose --profile app logs --no-color --tail 200
+
+      - name: Stop the stack
+        if: always()
+        run: docker compose --profile app down --volumes
