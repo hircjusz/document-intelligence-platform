@@ -51,16 +51,31 @@ public sealed class TelemetryTests : IAsyncLifetime
             Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         }
 
-        _factory.Services.GetRequiredService<TracerProvider>().ForceFlush();
+        // The server span ends after the response has reached the client, so wait for it.
+        var analysisPath = $"/api/documents/{documentId}/analysis";
+        var deadline = DateTimeOffset.UtcNow + TimeSpan.FromSeconds(10);
+        while (!Snapshot().Any(s => s.GetTagItem("url.path") as string == analysisPath) && DateTimeOffset.UtcNow < deadline)
+        {
+            _factory.Services.GetRequiredService<TracerProvider>().ForceFlush();
+            await Task.Delay(50, Cancellation);
+        }
 
         // The tracer sees every request in the test process, so other tests' requests may show up too.
-        var requests = _spans.Where(s => s.Kind == ActivityKind.Server).ToList();
-        var analysis = Assert.Single(requests, s => s.GetTagItem("url.path") as string == $"/api/documents/{documentId}/analysis");
+        var requests = Snapshot().Where(s => s.Kind == ActivityKind.Server).ToList();
+        var analysis = Assert.Single(requests, s => s.GetTagItem("url.path") as string == analysisPath);
         Assert.Equal(documentId.ToString("D"), analysis.GetTagItem(DocumentTelemetry.DocumentIdTag));
         Assert.DoesNotContain(requests, s => (s.GetTagItem("url.path") as string)?.StartsWith("/health", StringComparison.Ordinal) == true);
     }
 
     public ValueTask InitializeAsync() => ValueTask.CompletedTask;
+
+    private List<Activity> Snapshot()
+    {
+        lock (_spans)
+        {
+            return [.. _spans];
+        }
+    }
 
     public ValueTask DisposeAsync() => _factory.DisposeAsync();
 }
