@@ -108,7 +108,7 @@ public sealed class UploadAgainstLocalStackTests(SqlServerDatabase database)
         {
             builder.UseSetting("ConnectionStrings:DocumentIntelligence", database.ConnectionString);
             builder.UseSetting("Storage:Blob:ConnectionString", LocalStack.Blob);
-            builder.UseSetting("Storage:Blob:_containerName", _containerName);
+            builder.UseSetting("Storage:Blob:ContainerName", _containerName);
             builder.UseSetting("Messaging:ServiceBus:ConnectionString", LocalStack.ServiceBus);
             builder.UseSetting("Messaging:ServiceBus:QueueName", QueueName);
             builder.UseSetting("Outbox:PollInterval", "00:00:01");
