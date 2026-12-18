@@ -1,0 +1,14 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/DocumentIntelligence.Api/DocumentIntelligence.Api.csproj" />
+    <Project Path="src/DocumentIntelligence.Application/DocumentIntelligence.Application.csproj" />
+    <Project Path="src/DocumentIntelligence.Domain/DocumentIntelligence.Domain.csproj" />
+    <Project Path="src/DocumentIntelligence.Infrastructure/DocumentIntelligence.Infrastructure.csproj" />
+    <Project Path="src/DocumentIntelligence.Worker.Ocr/DocumentIntelligence.Worker.Ocr.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/ArchitectureTests/DocumentIntelligence.ArchitectureTests.csproj" />
+    <Project Path="tests/IntegrationTests/DocumentIntelligence.IntegrationTests.csproj" />
+    <Project Path="tests/UnitTests/DocumentIntelligence.UnitTests.csproj" />
+  </Folder>
+</Solution>

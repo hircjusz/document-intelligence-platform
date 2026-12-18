@@ -14,10 +14,29 @@ It is a product in its own right, not a module of another system.
 
 ## Current state and focus
 
-- The folder structure exists (see Repository layout); no code yet.
+- The .NET 10 solution skeleton exists (`DocumentIntelligence.slnx`): empty layered projects, architecture tests and CI (Stage 1 task 1). No features yet.
 - **Current focus: Stage 1, Document Processing MVP** (see Roadmap).
 - Stage 1 plan: `docs/plans/stage-1-mvp.md`; requirements: `docs/requirements/`; decisions: `docs/adr/`; AI-200 backlog: `docs/ai-200/learning-backlog.md`.
-- Build, test and run commands are **TBD**. Do not invent them; add them here once the solution exists.
+- Commands are listed under Build and test below. Add new ones there when the task that creates them is merged; do not invent them.
+
+## Build and test
+
+Requires the .NET 10 SDK (pinned in `global.json`, roll-forward to the latest feature band). Run from the repository root.
+
+```bash
+dotnet restore DocumentIntelligence.slnx
+dotnet build DocumentIntelligence.slnx -c Release           # warnings are errors
+dotnet test --solution DocumentIntelligence.slnx -c Release # Microsoft.Testing.Platform runner (global.json)
+dotnet test --project tests/ArchitectureTests               # one test project
+dotnet format DocumentIntelligence.slnx --verify-no-changes # formatting check, as in CI
+dotnet run --project src/DocumentIntelligence.Api           # API host (no endpoints yet)
+dotnet run --project src/DocumentIntelligence.Worker.Ocr    # OCR worker host (no work yet)
+```
+
+- Shared build settings: `Directory.Build.props` (nullable, implicit usings, warnings as errors, `latest-recommended` analyzers, code style enforced in build). Test settings: `tests/Directory.Build.props` (xUnit v3 on Microsoft.Testing.Platform).
+- Package versions live only in `Directory.Packages.props` (central package management); `PackageReference` items carry no `Version`.
+- CI: `.github/workflows/ci.yml` runs restore, format check, build and test on every pull request and on pushes to `main`. Actions are pinned to commit SHAs.
+- Architecture tests (`tests/ArchitectureTests`) enforce ADR 0002: allowed project references per layer, no type-level dependencies across forbidden layers, no engine or vendor SDK namespaces in `Domain` or `Application`. A new project under `src/` fails the tests until it gets a rule in `Layers.cs`.
 
 ## Tech rules
 

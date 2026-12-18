@@ -1,0 +1,3 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Entities, value objects, domain events. References nothing else (ADR 0002). -->
+</Project>
