@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Adapters (Azure SQL, Blob, Service Bus, OCR engines) implementing Application ports (ADR 0002, ADR 0008). -->
+  <ItemGroup>
+    <ProjectReference Include="..\DocumentIntelligence.Application\DocumentIntelligence.Application.csproj" />
+  </ItemGroup>
+</Project>

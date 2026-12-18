@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Layer-boundary rules from ADR 0002. -->
+  <ItemGroup>
+    <PackageReference Include="NetArchTest.Rules" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\DocumentIntelligence.Domain\DocumentIntelligence.Domain.csproj" />
+    <ProjectReference Include="..\..\src\DocumentIntelligence.Application\DocumentIntelligence.Application.csproj" />
+    <ProjectReference Include="..\..\src\DocumentIntelligence.Infrastructure\DocumentIntelligence.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\DocumentIntelligence.Api\DocumentIntelligence.Api.csproj" />
+    <ProjectReference Include="..\..\src\DocumentIntelligence.Worker.Ocr\DocumentIntelligence.Worker.Ocr.csproj" />
+  </ItemGroup>
+</Project>

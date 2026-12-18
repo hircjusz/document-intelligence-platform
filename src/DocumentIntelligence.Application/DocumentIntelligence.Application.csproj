@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Use cases and ports. References Domain only (ADR 0002). -->
+  <ItemGroup>
+    <ProjectReference Include="..\DocumentIntelligence.Domain\DocumentIntelligence.Domain.csproj" />
+  </ItemGroup>
+</Project>
