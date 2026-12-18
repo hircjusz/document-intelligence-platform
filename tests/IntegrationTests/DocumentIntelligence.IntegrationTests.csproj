@@ -2,6 +2,7 @@
   <!-- API and adapters, in memory or against the Docker Compose services. -->
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
+    <PackageReference Include="PdfPig" />
   </ItemGroup>
   <ItemGroup>
     <!-- In-memory upload ports, shared with the unit tests. -->
@@ -10,5 +11,6 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\DocumentIntelligence.Api\DocumentIntelligence.Api.csproj" />
     <ProjectReference Include="..\..\src\DocumentIntelligence.Infrastructure\DocumentIntelligence.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\DocumentIntelligence.Worker.Ocr\DocumentIntelligence.Worker.Ocr.csproj" />
   </ItemGroup>
 </Project>

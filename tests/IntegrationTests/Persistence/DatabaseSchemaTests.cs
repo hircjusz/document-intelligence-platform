@@ -75,7 +75,7 @@ public sealed class DatabaseSchemaTests(SqlServerDatabase database)
         {
             var loaded = await context.Documents.Include(d => d.Pages).SingleAsync(d => d.Id == document.Id, Cancellation);
             loaded.Reprocess();
-            loaded.StartProcessing(TestDocuments.Now);
+            loaded.StartProcessing(Guid.NewGuid(), TestDocuments.Now);
             loaded.Complete(["first again", "second again"], TestDocuments.Now);
             await context.SaveChangesAsync(Cancellation);
         }

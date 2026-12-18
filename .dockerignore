@@ -1,0 +1,12 @@
+# Build context of the Dockerfiles in infrastructure/docker that build from the repository root.
+**/bin/
+**/obj/
+**/TestResults/
+.git/
+.github/
+.vs/
+.idea/
+.env
+docs/
+tests/
+node_modules/

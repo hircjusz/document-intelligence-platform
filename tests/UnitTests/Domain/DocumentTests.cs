@@ -66,7 +66,7 @@ public sealed class DocumentTests
     {
         var document = NewDocument();
 
-        document.StartProcessing(Now);
+        document.StartProcessing(Guid.NewGuid(), Now);
         Assert.Equal(DocumentStatus.Processing, document.Status);
 
         document.Complete(["Termin płatności", "Żółw"], Now.AddMinutes(1));
@@ -81,7 +81,7 @@ public sealed class DocumentTests
     public void Failing_records_the_reason_and_no_pages()
     {
         var document = NewDocument();
-        document.StartProcessing(Now);
+        document.StartProcessing(Guid.NewGuid(), Now);
 
         document.Fail(FailureReason.Unreadable, Now);
 
@@ -94,12 +94,40 @@ public sealed class DocumentTests
     public void Starting_again_while_processing_is_allowed_for_redelivered_messages()
     {
         var document = NewDocument();
-        document.StartProcessing(Now);
+        document.StartProcessing(Guid.NewGuid(), Now);
 
-        document.StartProcessing(Now.AddMinutes(5));
+        document.StartProcessing(Guid.NewGuid(), Now.AddMinutes(5));
 
         Assert.Equal(DocumentStatus.Processing, document.Status);
         Assert.Equal(Now.AddMinutes(5), document.ProcessingStartedAt);
+    }
+
+    [Fact]
+    public void A_newer_attempt_takes_over_a_processing_document()
+    {
+        var document = NewDocument();
+        var first = Guid.NewGuid();
+        var second = Guid.NewGuid();
+        document.StartProcessing(first, Now);
+
+        document.StartProcessing(second, Now.AddMinutes(5));
+
+        Assert.False(document.IsProcessingAttempt(first));
+        Assert.True(document.IsProcessingAttempt(second));
+    }
+
+    [Fact]
+    public void Finishing_or_reprocessing_releases_the_attempt()
+    {
+        var document = NewDocument();
+        var attempt = Guid.NewGuid();
+        document.StartProcessing(attempt, Now);
+
+        document.Complete(["x"], Now);
+
+        Assert.Null(document.ProcessingAttemptId);
+        Assert.False(document.IsProcessingAttempt(attempt));
+        Assert.Throws<ArgumentException>(() => NewDocument().StartProcessing(Guid.Empty, Now));
     }
 
     [Fact]
@@ -115,15 +143,15 @@ public sealed class DocumentTests
     public void Cannot_start_processing_a_completed_or_failed_document_without_reprocessing()
     {
         var completed = NewDocument();
-        completed.StartProcessing(Now);
+        completed.StartProcessing(Guid.NewGuid(), Now);
         completed.Complete(["x"], Now);
 
         var failed = NewDocument();
-        failed.StartProcessing(Now);
+        failed.StartProcessing(Guid.NewGuid(), Now);
         failed.Fail(FailureReason.TooLarge, Now);
 
-        Assert.Throws<DomainException>(() => completed.StartProcessing(Now));
-        Assert.Throws<DomainException>(() => failed.StartProcessing(Now));
+        Assert.Throws<DomainException>(() => completed.StartProcessing(Guid.NewGuid(), Now));
+        Assert.Throws<DomainException>(() => failed.StartProcessing(Guid.NewGuid(), Now));
     }
 
     [Fact]
@@ -132,7 +160,7 @@ public sealed class DocumentTests
         var document = NewDocument();
         Assert.Throws<DomainException>(document.Reprocess);
 
-        document.StartProcessing(Now);
+        document.StartProcessing(Guid.NewGuid(), Now);
         Assert.Throws<DomainException>(document.Reprocess);
     }
 
@@ -140,7 +168,7 @@ public sealed class DocumentTests
     public void Reprocessing_a_failed_document_queues_it_and_clears_the_reason()
     {
         var document = NewDocument();
-        document.StartProcessing(Now);
+        document.StartProcessing(Guid.NewGuid(), Now);
         document.Fail(FailureReason.Unreadable, Now);
 
         document.Reprocess();
@@ -154,11 +182,11 @@ public sealed class DocumentTests
     public void Completing_again_after_reprocessing_replaces_the_pages()
     {
         var document = NewDocument();
-        document.StartProcessing(Now);
+        document.StartProcessing(Guid.NewGuid(), Now);
         document.Complete(["one", "two", "three"], Now);
 
         document.Reprocess();
-        document.StartProcessing(Now);
+        document.StartProcessing(Guid.NewGuid(), Now);
         document.Complete(["only"], Now);
 
         var page = Assert.Single(document.Pages);

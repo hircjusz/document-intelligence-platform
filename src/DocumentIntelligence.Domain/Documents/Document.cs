@@ -80,6 +80,13 @@ public sealed class Document
 
     public DateTimeOffset? ProcessingStartedAt { get; private set; }
 
+    /// <summary>
+    /// Identifies the processing attempt that owns the document while it is Processing. A newer
+    /// attempt (a redelivered message after a crash) replaces it, and the older attempt's result
+    /// is then discarded (PRC-5).
+    /// </summary>
+    public Guid? ProcessingAttemptId { get; private set; }
+
     public DateTimeOffset? ProcessedAt { get; private set; }
 
     /// <summary>Soft-delete flag (DOC-8): deleted documents never appear in lists or search.</summary>
@@ -137,16 +144,27 @@ public sealed class Document
     }
 
     /// <summary>
-    /// Marks the start of a processing attempt. Allowed from Queued, and from Processing so that a
-    /// message redelivered after a crashed attempt can start over (at-least-once delivery, PRC-5).
+    /// Marks the start of processing attempt <paramref name="attemptId"/>. Allowed from Queued, and
+    /// from Processing so that a message redelivered after a crashed attempt can start over
+    /// (at-least-once delivery, PRC-5); the new attempt then owns the document.
     /// </summary>
-    public void StartProcessing(DateTimeOffset now)
+    public void StartProcessing(Guid attemptId, DateTimeOffset now)
     {
+        if (attemptId == Guid.Empty)
+        {
+            throw new ArgumentException("Attempt ID must not be empty.", nameof(attemptId));
+        }
+
         EnsureStatus(nameof(StartProcessing), DocumentStatus.Queued, DocumentStatus.Processing);
 
         Status = DocumentStatus.Processing;
         ProcessingStartedAt = now;
+        ProcessingAttemptId = attemptId;
     }
+
+    /// <summary>True while the document is Processing and owned by <paramref name="attemptId"/>.</summary>
+    public bool IsProcessingAttempt(Guid attemptId) =>
+        Status == DocumentStatus.Processing && ProcessingAttemptId == attemptId;
 
     /// <summary>
     /// Stores the extracted text, replacing any pages from an earlier attempt (PRC-5, PRC-7),
@@ -166,6 +184,7 @@ public sealed class Document
         Status = DocumentStatus.Completed;
         FailureReason = null;
         ProcessedAt = now;
+        ProcessingAttemptId = null;
     }
 
     /// <summary>Marks the document Failed with an engine-neutral reason (PRC-4, PRC-6).</summary>
@@ -182,6 +201,7 @@ public sealed class Document
         Status = DocumentStatus.Failed;
         FailureReason = reason;
         ProcessedAt = now;
+        ProcessingAttemptId = null;
     }
 
     /// <summary>
@@ -195,6 +215,7 @@ public sealed class Document
         Status = DocumentStatus.Queued;
         FailureReason = null;
         ProcessingStartedAt = null;
+        ProcessingAttemptId = null;
         ProcessedAt = null;
     }
 

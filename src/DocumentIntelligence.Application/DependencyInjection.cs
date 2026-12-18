@@ -1,5 +1,6 @@
 using DocumentIntelligence.Application.Categories;
 using DocumentIntelligence.Application.Documents;
+using DocumentIntelligence.Application.Documents.Processing;
 using DocumentIntelligence.Application.Search;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -21,6 +22,19 @@ public static class DependencyInjection
         services.AddScoped<ReprocessDocument>();
         services.AddScoped<SearchService>();
         services.AddScoped<CategoryService>();
+        return services;
+    }
+
+    /// <summary>
+    /// Registers the processing use cases for a worker host. The host also needs a
+    /// <see cref="ITextExtractor"/> and the Infrastructure adapters.
+    /// </summary>
+    public static IServiceCollection AddDocumentProcessing(this IServiceCollection services)
+    {
+        services.TryAddSingleton(TimeProvider.System);
+        services.AddOptions<ProcessingOptions>();
+        services.AddScoped<ProcessDocumentHandler>();
+        services.AddScoped<FailStuckDocuments>();
         return services;
     }
 }

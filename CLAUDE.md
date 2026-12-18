@@ -14,7 +14,7 @@ It is a product in its own right, not a module of another system.
 
 ## Current state and focus
 
-- The .NET 10 solution skeleton exists (`DocumentIntelligence.slnx`): layered projects, architecture tests and CI (Stage 1 task 1). The local Docker Compose stack runs (task 2). Domain model (`Document`, `DocumentPage`, `Category`), EF Core migrations and the full-text index exist (task 3). Read, manage and search endpoints and category CRUD exist (task 7). `POST /api/documents` uploads a file to Blob and queues it through a transactional outbox (task 4).
+- The .NET 10 solution skeleton exists (`DocumentIntelligence.slnx`): layered projects, architecture tests and CI (Stage 1 task 1). The local Docker Compose stack runs (task 2). Domain model (`Document`, `DocumentPage`, `Category`), EF Core migrations and the full-text index exist (task 3). Read, manage and search endpoints and category CRUD exist (task 7). `POST /api/documents` uploads a file to Blob and queues it through a transactional outbox (task 4). The OCR worker consumes the queue, extracts text page by page (text layer or Tesseract OCR) and stores it, so uploaded documents become searchable (task 5).
 - **Current focus: Stage 1, Document Processing MVP** (see Roadmap).
 - Stage 1 plan: `docs/plans/stage-1-mvp.md`; requirements: `docs/requirements/`; decisions: `docs/adr/`; AI-200 backlog: `docs/ai-200/learning-backlog.md`.
 - Commands are listed under Build and test below. Add new ones there when the task that creates them is merged; do not invent them.
@@ -30,7 +30,7 @@ dotnet test --solution DocumentIntelligence.slnx -c Release # Microsoft.Testing.
 dotnet test --project tests/ArchitectureTests               # one test project
 dotnet format DocumentIntelligence.slnx --verify-no-changes # formatting check, as in CI
 dotnet run --project src/DocumentIntelligence.Api           # API host (settings in user secrets, below); OpenAPI at /openapi/v1.json
-dotnet run --project src/DocumentIntelligence.Worker.Ocr    # OCR worker host (no work yet)
+dotnet run --project src/DocumentIntelligence.Worker.Ocr    # OCR worker host (settings and tools below)
 dotnet tool restore                                         # local tools (dotnet-ef), from dotnet-tools.json
 ```
 
@@ -61,7 +61,23 @@ DOCINTEL_TEST_SERVICEBUS="Endpoint=sb://localhost;SharedAccessKeyName=RootManage
   dotnet test --project tests/IntegrationTests
 ```
 
+Running the OCR worker against the local stack (the same three settings as the API, in the worker's user secrets or environment variables; with `DOTNET_ENVIRONMENT=Development` for user secrets). It calls `tesseract` (with `pol` and `eng` data), `pdfinfo`, `pdftotext` and `pdftoppm` from the PATH (Ubuntu: `apt-get install tesseract-ocr tesseract-ocr-pol tesseract-ocr-eng poppler-utils`; paths configurable under `TextExtraction:*`):
+
+```bash
+dotnet user-secrets set "ConnectionStrings:DocumentIntelligence" "<as for the API>" --project src/DocumentIntelligence.Worker.Ocr
+dotnet user-secrets set "Storage:Blob:ConnectionString" "UseDevelopmentStorage=true" --project src/DocumentIntelligence.Worker.Ocr
+dotnet user-secrets set "Messaging:ServiceBus:ConnectionString" "<as for the API>" --project src/DocumentIntelligence.Worker.Ocr
+DOTNET_ENVIRONMENT=Development dotnet run --project src/DocumentIntelligence.Worker.Ocr
+# or the container image, with the tools inside (from the repository root)
+docker build -f infrastructure/docker/worker-ocr/Dockerfile -t docintel-worker-ocr:local .
+docker run --rm --network host -e ConnectionStrings__DocumentIntelligence="<...>" -e Storage__Blob__ConnectionString="UseDevelopmentStorage=true" -e Messaging__ServiceBus__ConnectionString="<...>" docintel-worker-ocr:local
+# OCR integration tests run when the tools and a TrueType font with Polish letters (fonts-dejavu-core) are installed;
+# DOCINTEL_REQUIRE_OCR=true turns a missing tool into a failure (CI)
+dotnet test --project tests/IntegrationTests
+```
+
 - Upload (`POST /api/documents`): the endpoint reads the multipart body with `MultipartReader` and streams the file to Blob, so text fields must come before the `file` part. Type is checked by content signature (PDF, PNG, JPEG, TIFF), size limit `Uploads:MaxFileSizeBytes` (50 MB). The document row, its `ProcessDocument` outbox row and the optional `Idempotency-Key` commit in one `SaveChanges`; `OutboxDispatcher` (API host) sends outbox rows to the `document-processing` queue right after the commit and on a poll interval (`Outbox:*`). Messages may be sent twice; consumers must be idempotent.
+- OCR worker (`Worker.Ocr`, ADR 0008, ADR 0013): `ProcessingQueueConsumer` (Infrastructure) receives `ProcessDocument` with a peek-lock `ServiceBusProcessor`, one message at a time, and calls `ProcessDocumentHandler` (Application). `CommandLineTextExtractor` reads PDF text layers with `pdftotext`, renders pages with fewer than 30 letters/digits (`pdftoppm`, 300 DPI) and recognizes them and images with Tesseract (`tsv` output for word confidences). Low confidence or almost no text → `Failed`/`Unreadable` (`Processing:*`). Idempotency: a message for a Completed/Failed document is skipped; each attempt has a `ProcessingAttemptId` and `Documents.RowVersion` guards concurrent writes, so only the newest attempt stores pages (replaced in the same transaction as the status). Exceptions are retried with back-off (abandon); on delivery `Messaging:Consumer:MaxAttempts` (5, keep ≤ the queue's MaxDeliveryCount) the document fails with `ProcessingError` and the message is dead-lettered. `StuckDocumentSweeper` fails documents Processing longer than `Processing:StuckAfter`.
 - Adapter configuration (ADR 0012): a connection string wins when set (local emulators); otherwise endpoint plus `ManagedIdentityClientId` (Azure): `Storage:Blob:ServiceUri`, `Messaging:ServiceBus:FullyQualifiedNamespace`, `Sql:Server` (+ `Sql:Database`). Missing settings fail on first use with a message naming the keys.
 - Shared build settings: `Directory.Build.props` (nullable, implicit usings, warnings as errors, `latest-recommended` analyzers, code style enforced in build). Test settings: `tests/Directory.Build.props` (xUnit v3 on Microsoft.Testing.Platform).
 - Package versions live only in `Directory.Packages.props` (central package management); `PackageReference` items carry no `Version`.

@@ -27,6 +27,12 @@ internal sealed class EfUnitOfWork(DocumentIntelligenceDbContext context, Outbox
         {
             await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         }
+        catch (DbUpdateConcurrencyException exception)
+        {
+            // Discard the stale changes, so the caller can read the data again and retry.
+            context.ChangeTracker.Clear();
+            throw new ConcurrencyConflictException("The document was changed by someone else. Try again.", exception);
+        }
         catch (DbUpdateException exception) when (exception.InnerException is SqlException sql && _uniqueViolations.Contains(sql.Number))
         {
             if (sql.Message.Contains(UploadIdempotencyKeyConfiguration.PrimaryKeyName, StringComparison.Ordinal))

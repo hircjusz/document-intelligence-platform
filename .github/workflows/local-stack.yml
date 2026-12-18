@@ -14,6 +14,8 @@ on:
       - infrastructure/docker/sqlserver/**
       - infrastructure/docker/servicebus-emulator/**
       - scripts/smoke-local-stack.*
+      - infrastructure/docker/worker-ocr/**
+      - .dockerignore
       - .github/workflows/local-stack.yml
       - src/**
       - tests/IntegrationTests/**
@@ -66,6 +68,11 @@ jobs:
         with:
           global-json-file: global.json
 
+      - name: Install the OCR tools (Tesseract pol+eng, Poppler) and a font for the test fixtures
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-pol tesseract-ocr-eng poppler-utils fonts-dejavu-core
+
       - name: Integration tests against the stack
         run: |
           set -a; source .env; set +a
@@ -73,6 +80,7 @@ jobs:
           export DOCINTEL_TEST_BLOB="UseDevelopmentStorage=true"
           export DOCINTEL_TEST_SERVICEBUS="Endpoint=sb://localhost;SharedAccessKeyName=RootManageSharedAccessKey;SharedAccessKey=SAS_KEY_VALUE;UseDevelopmentEmulator=true;"
           export DOCINTEL_REQUIRE_SQL=true
+          export DOCINTEL_REQUIRE_OCR=true
           dotnet test --project tests/IntegrationTests --configuration Release --report-xunit-trx --results-directory TestResults
 
       - name: Upload test results
@@ -90,3 +98,23 @@ jobs:
       - name: Stop the stack
         if: always()
         run: docker compose down --volumes
+
+  worker-image:
+    name: OCR worker image
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The build fails if Tesseract lacks the pol or eng language data.
+      - name: Build the OCR worker image
+        run: docker build -f infrastructure/docker/worker-ocr/Dockerfile -t docintel-worker-ocr:ci .
+
+      - name: Check the tools in the image run as the app user
+        run: |
+          docker run --rm --entrypoint tesseract docintel-worker-ocr:ci --list-langs
+          docker run --rm --entrypoint pdftotext docintel-worker-ocr:ci -v
+          test "$(docker run --rm --entrypoint id docintel-worker-ocr:ci -u)" != "0"

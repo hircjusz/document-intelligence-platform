@@ -192,7 +192,7 @@ public sealed class UploadDocumentHandlerTests
     public async Task The_replay_reports_the_current_status()
     {
         var first = Assert.IsType<UploadDocumentResult.Accepted>(await UploadAsync(Command() with { IdempotencyKey = "abc-123" }));
-        _fakes.Documents[first.DocumentId].StartProcessing(_now);
+        _fakes.Documents[first.DocumentId].StartProcessing(Guid.NewGuid(), _now);
 
         var second = Assert.IsType<UploadDocumentResult.Accepted>(await UploadAsync(Command() with { IdempotencyKey = "abc-123" }));
 
