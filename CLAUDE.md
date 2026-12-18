@@ -26,6 +26,7 @@ It is a product in its own right, not a module of another system.
 - **Auth:** users sign in with Microsoft Entra ID (MSAL in React). The SPA calls the Container Apps API directly with a bearer token; the API validates JWTs and allows the SPA origin via CORS. Do not rely on Static Web Apps built-in auth or a linked backend: linking a Container App to Static Web Apps needs the Standard plan. External clients (CRM) use the same token-based auth (client credentials).
 - **Azure SQL Database (free tier)** is the primary store: metadata, OCR text, full-text search, and later the native `vector` type for embeddings. No PostgreSQL. EF Core with the SQL Server provider.
 - The free tier is serverless General Purpose with a monthly allowance (100,000 vCore seconds, 32 GB data per database) and pauses when it runs out. Open connections stop auto-pause and burn vCore seconds, so do not keep the app connected to Azure SQL when idle; develop against the local container.
+- **Managed identity from Stage 1 (ADR 0012).** The API and each worker get their own user-assigned managed identity with RBAC roles at the narrowest scope (Blob container, Service Bus queue, SQL database roles). Azure SQL uses Entra authentication only. No connection strings, account keys, SAS keys or SQL passwords for Azure resources in Azure; locally the emulators use connection strings. Inbound calls are still authenticated with the API app registration (see Auth).
 - Infrastructure as code: Terraform. CI/CD: GitHub Actions.
 - Local development runs on **Docker Compose** (SQL Server 2025 container with full-text search, Azurite for Blob, Service Bus emulator, etc.). Azure resources are created only for a concrete exercise or deployment and torn down afterwards.
 - **Hosting: Azure Container Apps from Stage 1.** The API and every worker run as separate container apps in one Container Apps environment on the Consumption profile. The API has HTTP ingress; workers have no ingress and scale on queue length (KEDA scale rule for Service Bus), with min replicas = 0 so idle apps cost nothing. Each app gets its own Dockerfile in `infrastructure/docker/`.
@@ -63,7 +64,7 @@ Start as a **modular monolith** in code, deployed as two container apps: the API
 
 Every stage ends with working functionality.
 
-1. **Document Processing MVP** (current). React admin panel on Static Web Apps with Entra ID sign-in, .NET 10 Web API and OCR worker hosted on Azure Container Apps, Blob Storage, Azure SQL Database, Service Bus, background worker, Tesseract / Azure Document Intelligence, full-text search.
+1. **Document Processing MVP** (current). React admin panel on Static Web Apps with Entra ID sign-in, .NET 10 Web API and OCR worker hosted on Azure Container Apps, Blob Storage, Azure SQL Database, Service Bus, background worker, Tesseract / Azure Document Intelligence, full-text search, managed identities with RBAC for all Azure resource access.
    *Done when:* a signed-in user uploads a PDF in the panel and can search for any phrase in its content.
 2. **Event-driven architecture.** Event Grid, Azure Functions, Service Bus queues per consumer (Basic tier; topics/subscriptions as a Standard lab, ADR 0010), dead-letter queue, retry policies, idempotency.
    *Done when:* processing survives failures and heavy load.
@@ -71,7 +72,7 @@ Every stage ends with working functionality.
    *Done when:* you ask about document content and get an answer citing source pages.
 4. **Scaling and container platform depth.** ACR and ACR Tasks (lab; the product stays on GHCR, ADR 0009), KEDA tuning, revisions and traffic splitting, Container Apps jobs, AKS and Kubernetes manifests (lab). Basic Container Apps hosting already exists from Stage 1.
    *Done when:* document processing scales automatically.
-5. **Security and observability.** Managed Identity, Key Vault, App Configuration, OpenTelemetry, Application Insights, Log Analytics and KQL.
+5. **Security and observability.** Key Vault (GHCR pull token and any remaining secrets), App Configuration, narrower deployment rights, OpenTelemetry, Application Insights, Log Analytics and KQL.
    *Done when:* production-grade access control and full diagnostics.
 
 ## Repository layout: what goes where
@@ -144,6 +145,7 @@ When choosing a service or SKU, pick the **cheapest option that is still suffici
 | Container Apps (Consumption, scale to zero) | Stage 1 |
 | Static Web Apps (Free plan) | Stage 1 |
 | Microsoft Entra ID app registrations | Stage 1 (free) |
+| Managed identities and RBAC role assignments | Stage 1 (free, ADR 0012) |
 | Container registry | GitHub Container Registry (free) in all stages (ADR 0009); ACR only in a short Stage 4 lab |
 | AKS | Lab exercises only |
 | Key Vault | Stage 5 |
@@ -161,5 +163,5 @@ AI-200 also expects basic Python; that is learned separately and stays out of th
 - Record significant architecture decisions as ADRs in `docs/adr/`.
 - Add tests with behavior changes: unit tests for domain/application logic, integration tests against Docker Compose services, architecture tests to enforce layer boundaries.
 - Message handlers must be idempotent; assume at-least-once delivery.
-- No secrets in the repo. Use user secrets / environment variables locally, Key Vault and Managed Identity in Azure.
+- No secrets in the repo. Use user secrets / environment variables locally; in Azure, managed identity for Azure resources from Stage 1 and Key Vault for the few remaining secrets from Stage 5.
 - Repo files are written in English.

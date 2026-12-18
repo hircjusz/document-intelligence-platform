@@ -33,4 +33,4 @@ Users sign in to the panel; later, service clients (CRM) call the API without a 
 
 - Personal accounts require the `common` (or `consumers` + `organizations`) authority and token version 2; app roles assigned in a tenant do not apply to personal accounts, which is why Stage 1 uses an allowlist.
 - "Create a free account" on the login screen links to Microsoft account sign-up; the platform itself does not create accounts in Stage 1.
-- Stage 5 can add Managed Identity for service-to-service calls without changing client auth.
+- Outbound access from the API and workers to Azure resources uses managed identities from Stage 1 (ADR 0012); this is independent of client auth, and the API app registration is used only to validate inbound tokens.
