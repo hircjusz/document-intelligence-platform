@@ -1,3 +1,4 @@
+using DocumentIntelligence.Application.Classification;
 using DocumentIntelligence.Application.Common;
 using DocumentIntelligence.Domain.Documents;
 using Microsoft.Extensions.Options;
@@ -6,7 +7,8 @@ namespace DocumentIntelligence.Application.Documents.Processing;
 
 /// <summary>
 /// Handles a <see cref="ProcessDocument"/> message (PRC-1 to PRC-6): marks the document Processing,
-/// extracts its text page by page and stores it, or fails it with an engine-neutral reason.
+/// extracts its text page by page and stores it, or fails it with an engine-neutral reason. A completed
+/// document gets an automatic category from <see cref="IDocumentClassifier"/> unless a user chose one (PRC-8).
 /// <para>
 /// Delivery is at least once, so the handler is idempotent (PRC-5): a message for a Completed or
 /// Failed document does nothing, and each attempt gets its own ID, so that when two deliveries of
@@ -19,6 +21,7 @@ public sealed class ProcessDocumentHandler(
     IDocumentRepository documents,
     IDocumentFileStore files,
     ITextExtractor extractor,
+    IDocumentClassifier classifier,
     IUnitOfWork unitOfWork,
     IOptions<ProcessingOptions> options,
     TimeProvider time)
@@ -47,7 +50,11 @@ public sealed class ProcessDocumentHandler(
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         var extraction = await ExtractAsync(document, cancellationToken);
-        return await FinishAsync(document, attemptId, extraction, cancellationToken);
+        var classification = extraction.Succeeded && document.CategorySource != CategorySource.User
+            ? await classifier.ClassifyAsync([.. extraction.Pages.Select(p => p.Text)], cancellationToken)
+            : null;
+
+        return await FinishAsync(document, attemptId, extraction, classification, cancellationToken);
     }
 
     /// <summary>
@@ -111,6 +118,7 @@ public sealed class ProcessDocumentHandler(
         Document document,
         Guid attemptId,
         TextExtractionResult extraction,
+        ClassificationResult? classification,
         CancellationToken cancellationToken)
     {
         for (var round = 1; ; round++)
@@ -130,7 +138,14 @@ public sealed class ProcessDocumentHandler(
             else
             {
                 document.Complete([.. extraction.Pages.Select(p => p.Text)], now);
-                outcome = new ProcessingOutcome(ProcessingResult.Completed, PageCount: extraction.Pages.Count);
+
+                // Applied again on every round: the fresh copy may have a category a user chose meanwhile.
+                var categorized = classification is not null
+                    && document.ApplyAutomaticCategory(classification.CategoryId, classification.Confidence);
+                outcome = new ProcessingOutcome(
+                    ProcessingResult.Completed,
+                    PageCount: extraction.Pages.Count,
+                    Category: categorized ? classification : null);
             }
 
             try

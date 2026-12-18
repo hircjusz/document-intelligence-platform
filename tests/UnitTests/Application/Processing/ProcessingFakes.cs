@@ -1,3 +1,4 @@
+using DocumentIntelligence.Application.Classification;
 using DocumentIntelligence.Application.Documents;
 using DocumentIntelligence.Application.Documents.Processing;
 using DocumentIntelligence.Domain.Documents;
@@ -5,8 +6,10 @@ using DocumentIntelligence.Domain.Documents;
 namespace DocumentIntelligence.UnitTests.Application.Processing;
 
 /// <summary>In-memory ports for the processing use cases.</summary>
-public sealed class ProcessingFakes : IDocumentRepository, IDocumentFileStore, IUnitOfWork, ITextExtractor
+public sealed class ProcessingFakes : IDocumentRepository, IDocumentFileStore, IUnitOfWork, ITextExtractor, IDocumentClassifier
 {
+    public static readonly Guid InvoicesId = Guid.NewGuid();
+
     public static readonly DateTimeOffset Now = new(2026, 12, 18, 9, 0, 0, TimeSpan.Zero);
 
     /// <summary>Returned by the first load; later loads use <see cref="Reload"/> when it is set.</summary>
@@ -97,6 +100,18 @@ public sealed class ProcessingFakes : IDocumentRepository, IDocumentFileStore, I
 
         SavedStatuses.Add(Document!.Status);
         return Task.CompletedTask;
+    }
+
+    /// <summary>Page texts passed to the classifier, one entry per call.</summary>
+    public List<IReadOnlyList<string>> Classified { get; } = [];
+
+    public Func<IReadOnlyList<string>, ClassificationResult> Classify { get; set; } =
+        _ => new ClassificationResult(InvoicesId, 0.75);
+
+    public Task<ClassificationResult> ClassifyAsync(IReadOnlyList<string> pageTexts, CancellationToken cancellationToken)
+    {
+        Classified.Add(pageTexts);
+        return Task.FromResult(Classify(pageTexts));
     }
 
     public Task<TextExtractionResult> ExtractAsync(TextExtractionRequest request, CancellationToken cancellationToken)
