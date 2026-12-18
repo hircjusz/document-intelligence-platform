@@ -20,3 +20,4 @@ Status values: Proposed, Accepted, Superseded by NNNN, Deprecated.
 | [0012](0012-managed-identity-from-stage-1.md) | Managed identity and RBAC for Azure resources from Stage 1 | Accepted |
 | [0013](0013-ocr-and-pdf-tools-as-command-line-processes.md) | Tesseract and Poppler as command-line tools in the worker image | Accepted |
 | [0014](0014-opentelemetry-distro-and-health-probes.md) | Microsoft OpenTelemetry Distro for Application Insights, and health probes | Accepted |
+| [0015](0015-api-authentication-modes-and-allowlist.md) | API authentication: Entra ID in Azure, a Development scheme locally, allowlist in configuration | Accepted |
