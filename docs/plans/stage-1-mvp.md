@@ -139,7 +139,7 @@ Build in `src/DocumentIntelligence.Web/` (Vite, React, TypeScript, Tailwind), us
 - Managed identities and RBAC ([ADR 0012](../adr/0012-managed-identity-from-stage-1.md)): [NFR-SEC-7]
   - user-assigned identities `id-docintel-api` and `id-docintel-worker-ocr`, attached to their container apps, client IDs passed as environment variables;
   - role assignments: API gets Storage Blob Data Contributor on the documents container and Azure Service Bus Data Sender on the queue; worker gets Storage Blob Data Reader and Azure Service Bus Data Receiver;
-  - worker KEDA scale rule authenticates with the worker identity (check whether Data Receiver is enough; otherwise Data Owner scoped to the queue);
+  - worker KEDA scale rule authenticates with the worker identity and its Data Receiver role (no Data Owner);
   - Azure SQL logical server with Entra-only authentication; Entra admin is a group holding the owner and the deployment identity;
   - deployment identity gets a role-assignment right on the resource group, constrained to these roles where possible;
   - no storage account keys, Service Bus SAS rules or SQL passwords are read into app configuration (consider `shared_access_key_enabled = false` on the storage account once Terraform's own access does not need keys).
