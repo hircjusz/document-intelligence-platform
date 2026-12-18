@@ -3,7 +3,18 @@
 #   cp .env.example .env   # then set ACCEPT_EULA=Y
 #   docker compose up -d --build
 #   ./scripts/smoke-local-stack.sh   (or scripts/smoke-local-stack.ps1)
+# Optionally the platform itself from its container images (profile "app"): the
+# migrations bundle, the API on http://localhost:8080 and the OCR worker.
+#   docker compose --profile app up -d --build
+#   ./scripts/smoke-app.sh   (or scripts/smoke-app.ps1)
 name: docintel
+
+# Settings shared by the app containers. They reach the emulators by service name;
+# the Azurite account key is the emulator's published well-known key, not a secret.
+x-app-settings: &app-settings
+  ConnectionStrings__DocumentIntelligence: &sql-connection "Server=sqlserver;Database=DocumentIntelligence;User ID=sa;Password=${MSSQL_SA_PASSWORD};Encrypt=True;TrustServerCertificate=True"
+  Storage__Blob__ConnectionString: "DefaultEndpointsProtocol=http;AccountName=devstoreaccount1;AccountKey=Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==;BlobEndpoint=http://azurite:10000/devstoreaccount1;"
+  Messaging__ServiceBus__ConnectionString: "Endpoint=sb://servicebus;SharedAccessKeyName=RootManageSharedAccessKey;SharedAccessKey=SAS_KEY_VALUE;UseDevelopmentEmulator=true;"
 
 services:
   sqlserver:
@@ -50,6 +61,47 @@ services:
     depends_on:
       sqlserver:
         condition: service_healthy
+
+  # Applies the EF Core migrations to the DocumentIntelligence database and exits.
+  migrations:
+    profiles: [app]
+    build:
+      context: .
+      dockerfile: infrastructure/docker/migrations/Dockerfile
+    image: docintel-migrations:local
+    environment:
+      ConnectionStrings__DocumentIntelligence: *sql-connection
+    depends_on:
+      sqlserver:
+        condition: service_healthy
+
+  api:
+    profiles: [app]
+    build:
+      context: .
+      dockerfile: infrastructure/docker/api/Dockerfile
+    image: docintel-api:local
+    environment:
+      <<: *app-settings
+    ports:
+      - "127.0.0.1:${API_PORT:-8080}:8080"
+    depends_on: &app-depends-on
+      migrations:
+        condition: service_completed_successfully
+      azurite:
+        condition: service_started
+      servicebus:
+        condition: service_started
+
+  worker-ocr:
+    profiles: [app]
+    build:
+      context: .
+      dockerfile: infrastructure/docker/worker-ocr/Dockerfile
+    image: docintel-worker-ocr:local
+    environment:
+      <<: *app-settings
+    depends_on: *app-depends-on
 
 volumes:
   sqlserver-data:
