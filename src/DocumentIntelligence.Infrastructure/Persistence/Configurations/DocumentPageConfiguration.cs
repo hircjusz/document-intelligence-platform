@@ -16,7 +16,6 @@ internal sealed class DocumentPageConfiguration : IEntityTypeConfiguration<Docum
         builder.Property(p => p.Id).UseIdentityColumn();
 
         builder.Property(p => p.Text).IsRequired();
-        builder.Property(p => p.FoldedText).IsRequired();
 
         builder.HasIndex(p => new { p.DocumentId, p.PageNumber }).IsUnique();
     }

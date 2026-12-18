@@ -175,10 +175,6 @@ namespace DocumentIntelligence.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("DocumentId")
                         .HasColumnType("uniqueidentifier");
 
-                    b.Property<string>("FoldedText")
-                        .IsRequired()
-                        .HasColumnType("nvarchar(max)");
-
                     b.Property<int>("PageNumber")
                         .HasColumnType("int");
 

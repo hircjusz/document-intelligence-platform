@@ -10,6 +10,9 @@ public static class FullText
     /// <summary>LCID of the Polish word breaker and stemmer.</summary>
     public const int PolishLanguage = 1045;
 
-    /// <summary>The column the full-text index covers: diacritic-folded page text (SRCH-3).</summary>
-    public const string IndexedColumn = "FoldedText";
+    /// <summary>
+    /// The column the full-text index covers. Search terms are passed as typed: the accent-insensitive
+    /// catalog matches "platnosci" to "płatności" and "zolw" to "żółw" (SRCH-3, spike in Stage 1 task 3).
+    /// </summary>
+    public const string IndexedColumn = "Text";
 }

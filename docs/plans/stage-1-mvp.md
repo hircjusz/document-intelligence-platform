@@ -41,11 +41,12 @@
 
 ### 3. Domain model and database
 
-- Domain: `Document` (title, original file name, content type, size, language, tags, status, failure reason, category + source + confidence, uploaded by/at, soft-delete flag), `DocumentPage` (page number, text, folded text if needed), `Category` (name, keywords, built-in flag).
+- Domain: `Document` (title, original file name, content type, size, language, tags, status, failure reason, category + source + confidence, uploaded by/at, soft-delete flag), `DocumentPage` (page number, text; no folded text needed, see the spike below), `Category` (name, keywords, built-in flag).
 - Status transitions as domain rules with unit tests. [PRC-2]
 - EF Core `DbContext`, configurations, first migration; seed categories. [CAT-4]
 - Full-text catalog `WITH ACCENT_SENSITIVITY = OFF` and full-text index on page text (raw SQL in migration).
 - **Diacritics spike:** integration test that "platnosci" finds "płatności" and "zolw" finds "żółw". If `ł` is not folded, add the folded-text column and query it. [SRCH-3]
+  - Result: the accent-insensitive catalog folds `ł` too, so no folded-text column was added (ADR 0003).
 
 **Done when:** migrations apply to the local container; the diacritics test passes.
 
@@ -188,7 +189,7 @@ Prices change; check the Azure pricing pages before provisioning and note the da
 
 | Risk | Mitigation |
 |---|---|
-| SQL full-text does not fold `ł` | Folded-text column (task 3 spike). |
+| SQL full-text does not fold `ł` | Task 3 spike: it does on SQL Server 2025 with the default collation; integration tests guard it; folded-text column is the fallback (ADR 0003). |
 | Tesseract quality on poor scans | Confidence threshold, clear failure advice, Document Intelligence adapter for comparison. |
 | Free-tier SQL pauses mid-month | Develop locally; monitor vCore-second usage; document the upgrade path. |
 | 50 MB uploads through the API | Streaming upload, raised limits; direct-to-Blob SAS upload is a later option if needed. |

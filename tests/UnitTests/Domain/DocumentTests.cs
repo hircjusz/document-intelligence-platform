@@ -73,7 +73,7 @@ public sealed class DocumentTests
 
         Assert.Equal(DocumentStatus.Completed, document.Status);
         Assert.Equal([1, 2], document.Pages.Select(p => p.PageNumber));
-        Assert.Equal("Termin platnosci", document.Pages[0].FoldedText);
+        Assert.Equal("Termin płatności", document.Pages[0].Text);
         Assert.Equal(Now.AddMinutes(1), document.ProcessedAt);
     }
 

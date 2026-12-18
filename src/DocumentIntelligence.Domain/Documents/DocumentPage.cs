@@ -2,8 +2,8 @@ namespace DocumentIntelligence.Domain.Documents;
 
 /// <summary>
 /// Extracted text of one page of a document. Text is stored per page so a search hit can
-/// report its page (SRCH-2). <see cref="FoldedText"/> is the diacritic-folded copy that the
-/// full-text index searches (SRCH-3, ADR 0003).
+/// report its page (SRCH-2). The full-text index covers <see cref="Text"/>; the accent-insensitive
+/// catalog folds Polish diacritics, including "ł" (SRCH-3, ADR 0003).
 /// </summary>
 public sealed class DocumentPage
 {
@@ -11,7 +11,6 @@ public sealed class DocumentPage
     private DocumentPage()
     {
         Text = string.Empty;
-        FoldedText = string.Empty;
     }
 
     internal DocumentPage(Guid documentId, int pageNumber, string text)
@@ -22,7 +21,6 @@ public sealed class DocumentPage
         DocumentId = documentId;
         PageNumber = pageNumber;
         Text = text;
-        FoldedText = SearchTextFolding.Fold(text);
     }
 
     /// <summary>Surrogate key; the full-text index needs a single-column unique key.</summary>
@@ -34,6 +32,4 @@ public sealed class DocumentPage
     public int PageNumber { get; private set; }
 
     public string Text { get; private set; }
-
-    public string FoldedText { get; private set; }
 }

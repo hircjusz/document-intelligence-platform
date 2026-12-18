@@ -12,8 +12,8 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 namespace DocumentIntelligence.Infrastructure.Persistence.Migrations
 {
     [DbContext(typeof(DocumentIntelligenceDbContext))]
-    [Migration("20261218103041_AddFullTextIndex")]
-    partial class AddFullTextIndex
+    [Migration("20261218104109_InitialCreate")]
+    partial class InitialCreate
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -177,10 +177,6 @@ namespace DocumentIntelligence.Infrastructure.Persistence.Migrations
 
                     b.Property<Guid>("DocumentId")
                         .HasColumnType("uniqueidentifier");
-
-                    b.Property<string>("FoldedText")
-                        .IsRequired()
-                        .HasColumnType("nvarchar(max)");
 
                     b.Property<int>("PageNumber")
                         .HasColumnType("int");

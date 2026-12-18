@@ -14,7 +14,7 @@ It is a product in its own right, not a module of another system.
 
 ## Current state and focus
 
-- The .NET 10 solution skeleton exists (`DocumentIntelligence.slnx`): empty layered projects, architecture tests and CI (Stage 1 task 1). The local Docker Compose stack runs (task 2). No features yet.
+- The .NET 10 solution skeleton exists (`DocumentIntelligence.slnx`): layered projects, architecture tests and CI (Stage 1 task 1). The local Docker Compose stack runs (task 2). Domain model (`Document`, `DocumentPage`, `Category`), EF Core migrations and the full-text index exist (task 3). No endpoints yet.
 - **Current focus: Stage 1, Document Processing MVP** (see Roadmap).
 - Stage 1 plan: `docs/plans/stage-1-mvp.md`; requirements: `docs/requirements/`; decisions: `docs/adr/`; AI-200 backlog: `docs/ai-200/learning-backlog.md`.
 - Commands are listed under Build and test below. Add new ones there when the task that creates them is merged; do not invent them.
@@ -31,11 +31,26 @@ dotnet test --project tests/ArchitectureTests               # one test project
 dotnet format DocumentIntelligence.slnx --verify-no-changes # formatting check, as in CI
 dotnet run --project src/DocumentIntelligence.Api           # API host (no endpoints yet)
 dotnet run --project src/DocumentIntelligence.Worker.Ocr    # OCR worker host (no work yet)
+dotnet tool restore                                         # local tools (dotnet-ef), from dotnet-tools.json
+```
+
+Database (EF Core, migrations in `src/DocumentIntelligence.Infrastructure/Persistence/Migrations`):
+
+```bash
+# apply migrations to the local container (password from .env)
+dotnet ef database update --project src/DocumentIntelligence.Infrastructure \
+  --connection "Server=localhost,1433;Database=DocumentIntelligence;User ID=sa;Password=<MSSQL_SA_PASSWORD>;Encrypt=True;TrustServerCertificate=True"
+# add a migration after changing the model
+dotnet ef migrations add <Name> --project src/DocumentIntelligence.Infrastructure --output-dir Persistence/Migrations
+# integration tests against SQL Server (skipped when DOCINTEL_TEST_SQL is unset; each run uses a throw-away database)
+DOCINTEL_TEST_SQL="Server=localhost,1433;User ID=sa;Password=<MSSQL_SA_PASSWORD>;Encrypt=True;TrustServerCertificate=True" \
+  dotnet test --project tests/IntegrationTests
 ```
 
 - Shared build settings: `Directory.Build.props` (nullable, implicit usings, warnings as errors, `latest-recommended` analyzers, code style enforced in build). Test settings: `tests/Directory.Build.props` (xUnit v3 on Microsoft.Testing.Platform).
 - Package versions live only in `Directory.Packages.props` (central package management); `PackageReference` items carry no `Version`.
 - CI: `.github/workflows/ci.yml` runs restore, format check, build and test on every pull request and on pushes to `main`. Actions are pinned to commit SHAs.
+- Full-text search runs `CONTAINS` on `DocumentPages.Text`. The catalog is accent-insensitive, which folds all Polish diacritics including `ł` (spike result, ADR 0003), so search terms are passed as typed. The index uses the Polish word breaker (LCID 1045) and no stoplist. Keep the database's default collation: `FullTextSearchTests` guard the folding. Full-text DDL lives in raw SQL migrations with `suppressTransaction: true`.
 - Architecture tests (`tests/ArchitectureTests`) enforce ADR 0002: allowed project references per layer, no type-level dependencies across forbidden layers, no engine or vendor SDK namespaces in `Domain` or `Application`. A new project under `src/` fails the tests until it gets a rule in `Layers.cs`.
 
 ## Local stack (Docker Compose)
@@ -57,11 +72,11 @@ docker compose down --volumes               # stop and delete all local data
 | Azurite, Blob only (`azurite`) | `http://127.0.0.1:10000` | `UseDevelopmentStorage=true` |
 | Service Bus emulator (`servicebus`), queue `document-processing` | AMQP `localhost:5672`, health and management `http://localhost:5300` | `Endpoint=sb://localhost;SharedAccessKeyName=RootManageSharedAccessKey;SharedAccessKey=SAS_KEY_VALUE;UseDevelopmentEmulator=true;` (administration client: `sb://localhost:5300`) |
 
-- The `DocumentIntelligence` database is created by the EF Core migrations (task 3).
+- The `DocumentIntelligence` database is created by the EF Core migrations (`dotnet ef database update`, see Build and test).
 - Ports bind to `127.0.0.1` only and can be changed in `.env`. The connection settings are for the local emulators only and go in user secrets or environment variables, never in `appsettings.json`; Azure uses managed identities (ADR 0012).
 - The SQL image (`infrastructure/docker/sqlserver/Dockerfile`) pins the base image tag and the `mssql-server`/`mssql-server-fts` package build together; bump them together as the Dockerfile describes.
 - The Service Bus emulator keeps its state in the same SQL Server container (databases `SbGatewayDatabase`, `SbMessageContainerDatabase*`). Queues are declared in `infrastructure/docker/servicebus-emulator/Config.json` (the emulator accepts only the namespace name `sbemulatorns`) and created when the emulator starts, so restart it after editing (`docker compose restart servicebus`).
-- CI: `.github/workflows/local-stack.yml` builds the stack and runs both smoke scripts when any of these files change.
+- CI: `.github/workflows/local-stack.yml` builds the stack, runs both smoke scripts and then the integration tests against it (with `DOCINTEL_REQUIRE_SQL=true`, so a missing database fails instead of skipping) when the stack, `src/` or the integration tests change.
 
 ## Tech rules
 

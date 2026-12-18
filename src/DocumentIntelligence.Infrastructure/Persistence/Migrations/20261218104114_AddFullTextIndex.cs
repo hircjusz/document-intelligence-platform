@@ -5,10 +5,11 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace DocumentIntelligence.Infrastructure.Persistence.Migrations
 {
     /// <summary>
-    /// Full-text catalog and index on the folded page text (ADR 0003, SRCH-3).
+    /// Full-text catalog and index on the page text (ADR 0003, SRCH-3).
     /// Full-text DDL cannot run inside a user transaction, hence suppressTransaction.
-    /// The catalog is accent-insensitive; the index uses the Polish word breaker (LCID 1045)
-    /// and no stoplist, so any phrase, including short words, can be found.
+    /// The catalog is accent-insensitive, which also folds "ł" (diacritics spike, Stage 1 task 3);
+    /// the index uses the Polish word breaker (LCID 1045) and no stoplist, so any phrase,
+    /// including short words, can be found.
     /// </summary>
     public partial class AddFullTextIndex : Migration
     {
@@ -25,7 +26,7 @@ namespace DocumentIntelligence.Infrastructure.Persistence.Migrations
             migrationBuilder.Sql(
                 """
                 IF NOT EXISTS (SELECT 1 FROM sys.fulltext_indexes WHERE object_id = OBJECT_ID(N'dbo.DocumentPages'))
-                    CREATE FULLTEXT INDEX ON dbo.DocumentPages (FoldedText LANGUAGE 1045)
+                    CREATE FULLTEXT INDEX ON dbo.DocumentPages (Text LANGUAGE 1045)
                         KEY INDEX PK_DocumentPages
                         ON DocumentIntelligenceCatalog
                         WITH CHANGE_TRACKING = AUTO, STOPLIST = OFF;

@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using DocumentIntelligence.Domain.Documents;
 using DocumentIntelligence.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
@@ -7,8 +6,10 @@ namespace DocumentIntelligence.IntegrationTests.Persistence;
 
 /// <summary>
 /// SRCH-3 and the diacritics spike from the Stage 1 plan (task 3): Polish search terms typed
-/// without diacritics must find the original text, including "ł", which has no Unicode
-/// decomposition.
+/// without diacritics must find the original text. The spike showed that the accent-insensitive
+/// catalog folds every Polish letter, including "ł", which has no Unicode decomposition, so no
+/// folded copy of the text is needed (ADR 0003). These tests guard that finding: if a SQL Server
+/// version or collation change stops folding "ł", they fail.
 /// </summary>
 [Collection(SqlServerTestGroup.Name)]
 public sealed class FullTextSearchTests(SqlServerDatabase database)
@@ -19,7 +20,7 @@ public sealed class FullTextSearchTests(SqlServerDatabase database)
     private static CancellationToken Cancellation => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task Full_text_catalog_is_accent_insensitive_and_indexes_folded_page_text()
+    public async Task Full_text_catalog_is_accent_insensitive_and_indexes_page_text_in_polish()
     {
         database.SkipIfUnavailable();
         await using var context = database.CreateContext();
@@ -28,9 +29,9 @@ public sealed class FullTextSearchTests(SqlServerDatabase database)
             .SqlQuery<int>($"SELECT CAST(FULLTEXTCATALOGPROPERTY({FullText.CatalogName}, 'AccentSensitivity') AS int) AS Value")
             .SingleAsync(Cancellation);
         var indexedColumns = await context.Database
-            .SqlQuery<string>(
+            .SqlQuery<IndexedColumn>(
                 $"""
-                SELECT c.name AS Value
+                SELECT c.name AS Name, ic.language_id AS LanguageId
                 FROM sys.fulltext_index_columns ic
                 JOIN sys.columns c ON c.object_id = ic.object_id AND c.column_id = ic.column_id
                 WHERE ic.object_id = OBJECT_ID(N'dbo.DocumentPages')
@@ -38,17 +39,19 @@ public sealed class FullTextSearchTests(SqlServerDatabase database)
             .ToListAsync(Cancellation);
 
         Assert.Equal(0, accentSensitivity);
-        Assert.Equal([FullText.IndexedColumn], indexedColumns);
+        Assert.Equal([new IndexedColumn(FullText.IndexedColumn, FullText.PolishLanguage)], indexedColumns);
     }
 
     [Theory]
     [InlineData("platnosci")]
     [InlineData("płatności")]
+    [InlineData("PLATNOSCI")]
     [InlineData("PŁATNOŚCI")]
     [InlineData("zolw")]
     [InlineData("żółw")]
-    [InlineData("\"termin platnosci\"")]
-    public async Task Search_without_or_with_polish_diacritics_finds_the_page(string term)
+    [InlineData("lezal")]
+    [InlineData("termin platnosci")]
+    public async Task Search_with_or_without_polish_diacritics_finds_the_page(string phrase)
     {
         database.SkipIfUnavailable();
         var marker = UniqueMarker();
@@ -57,7 +60,7 @@ public sealed class FullTextSearchTests(SqlServerDatabase database)
             $"Termin płatności upływa 31 grudnia. Na drodze leżał żółw. {marker}");
         await SaveAsync(document);
 
-        var pages = await WaitForMatchAsync(document.Id, SearchCondition(term));
+        var pages = await WaitForMatchAsync(document.Id, Phrase(phrase));
 
         Assert.Equal([2], pages);
     }
@@ -69,72 +72,19 @@ public sealed class FullTextSearchTests(SqlServerDatabase database)
         var marker = UniqueMarker();
         var document = TestDocuments.Completed($"Termin zapłaty i warunki płatności. {marker}");
         await SaveAsync(document);
-        await WaitForMatchAsync(document.Id, SearchCondition(marker));
+        await WaitForMatchAsync(document.Id, Phrase(marker));
 
-        var pages = await MatchingPagesAsync(document.Id, SearchCondition("\"termin płatności\""));
+        var pages = await MatchingPagesAsync(document.Id, Phrase("termin płatności"));
 
         Assert.Empty(pages);
     }
 
-    /// <summary>
-    /// The spike itself: what the accent-insensitive catalog does on its own, without the folded
-    /// column. Accents such as ę, ś and ą are folded, but "ł" is not, because Unicode treats it as
-    /// a separate letter rather than "l" with a diacritic. This is why the folded column exists
-    /// (ADR 0003). If this test starts failing, SQL Server began folding "ł" and the folded column
-    /// could be dropped.
-    /// </summary>
-    [Fact]
-    public async Task Spike_accent_insensitive_catalog_alone_folds_accents_but_not_l_with_stroke()
-    {
-        database.SkipIfUnavailable();
-        await using var context = database.CreateContext();
-        await context.Database.ExecuteSqlRawAsync(
-            """
-            IF OBJECT_ID(N'dbo.DiacriticsSpike') IS NULL
-            BEGIN
-                CREATE TABLE dbo.DiacriticsSpike (Id int NOT NULL CONSTRAINT PK_DiacriticsSpike PRIMARY KEY, Body nvarchar(max) NOT NULL);
-                INSERT dbo.DiacriticsSpike (Id, Body) VALUES (1, N'Zażółć gęślą jaźń. Termin płatności.');
-            END
-            """,
-            Cancellation);
-        await context.Database.ExecuteSqlRawAsync(
-            $"""
-            IF NOT EXISTS (SELECT 1 FROM sys.fulltext_indexes WHERE object_id = OBJECT_ID(N'dbo.DiacriticsSpike'))
-                CREATE FULLTEXT INDEX ON dbo.DiacriticsSpike (Body LANGUAGE {FullText.PolishLanguage})
-                    KEY INDEX PK_DiacriticsSpike ON {FullText.CatalogName}
-                    WITH CHANGE_TRACKING = AUTO, STOPLIST = OFF;
-            """,
-            Cancellation);
-
-        async Task<bool> RawMatchAsync(string word) => await context.Database
-            .SqlQuery<int>($"SELECT COUNT(*) AS Value FROM dbo.DiacriticsSpike WHERE CONTAINS(Body, {word})")
-            .SingleAsync(Cancellation) > 0;
-
-        var stopwatch = Stopwatch.StartNew();
-        while (!await RawMatchAsync("gęślą"))
-        {
-            Assert.True(stopwatch.Elapsed < _indexingTimeout, "The spike table was not indexed in time.");
-            await Task.Delay(500, Cancellation);
-        }
-
-        Assert.True(await RawMatchAsync("gesla"), "Expected ę, ś and ą to be folded by ACCENT_SENSITIVITY = OFF.");
-        Assert.True(await RawMatchAsync("płatnosci"), "Expected ś to be folded when ł is typed as is.");
-        Assert.False(await RawMatchAsync("platnosci"), "SQL Server now folds ł: the folded column may be unnecessary.");
-    }
-
-    /// <summary>
-    /// Builds a CONTAINS condition the way search will: the term is folded like the stored text.
-    /// A quoted term stays a phrase; a bare word is quoted so punctuation cannot break the syntax.
-    /// </summary>
-    private static string SearchCondition(string term)
-    {
-        var folded = SearchTextFolding.Fold(term.Trim('"'));
-        return $"\"{folded.Replace("\"", string.Empty, StringComparison.Ordinal)}\"";
-    }
+    /// <summary>A quoted CONTAINS phrase; quotes inside the phrase are removed so it cannot break the syntax.</summary>
+    private static string Phrase(string text) => $"\"{text.Replace("\"", string.Empty, StringComparison.Ordinal)}\"";
 
     private static string UniqueMarker() => "m" + Guid.NewGuid().ToString("N")[..12];
 
-    private async Task SaveAsync(Document document)
+    private async Task SaveAsync(Domain.Documents.Document document)
     {
         await using var context = database.CreateContext();
         context.Documents.Add(document);
@@ -145,7 +95,7 @@ public sealed class FullTextSearchTests(SqlServerDatabase database)
     {
         await using var context = database.CreateContext();
         return await context.DocumentPages
-            .FromSql($"SELECT * FROM dbo.DocumentPages WHERE CONTAINS(FoldedText, {condition})")
+            .FromSql($"SELECT * FROM dbo.DocumentPages WHERE CONTAINS(Text, {condition})")
             .Where(p => p.DocumentId == documentId)
             .OrderBy(p => p.PageNumber)
             .Select(p => p.PageNumber)
@@ -166,4 +116,6 @@ public sealed class FullTextSearchTests(SqlServerDatabase database)
             await Task.Delay(500, Cancellation);
         }
     }
+
+    private sealed record IndexedColumn(string Name, int LanguageId);
 }
