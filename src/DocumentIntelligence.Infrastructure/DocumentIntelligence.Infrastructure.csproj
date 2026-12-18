@@ -1,6 +1,11 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!-- Adapters (Azure SQL, Blob, Service Bus, OCR engines) implementing Application ports (ADR 0002, ADR 0008). -->
   <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" />
+    <!-- Design-time services for `dotnet ef migrations add`; not copied to consumers. -->
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" PrivateAssets="all" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\DocumentIntelligence.Application\DocumentIntelligence.Application.csproj" />
   </ItemGroup>
 </Project>
