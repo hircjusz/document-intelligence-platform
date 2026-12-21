@@ -1,0 +1,5 @@
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+# terraform.tfvars is committed on purpose: it holds only non-secret IDs.

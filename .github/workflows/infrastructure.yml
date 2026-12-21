@@ -1,0 +1,139 @@
+name: Infrastructure
+
+# Terraform for the Azure dev environment (Stage 1 task 13, ADR 0011, docs/deploy/stage-1-azure.md).
+#
+# - Pull request that changes infrastructure/terraform: format check and validate of every root,
+#   without Azure access (pull request jobs cannot sign in: the federated credential trusts only
+#   the `dev` environment).
+# - Push to main that changes infrastructure/terraform/dev: plan in the `dev` environment.
+# - Manual run (Actions > Infrastructure > Run workflow, branch main) with "apply" ticked: plan
+#   and apply that saved plan. This manual start is the approval gate; the `dev` environment
+#   accepts only the main branch.
+#
+# Azure sign-in: OIDC workload identity federation with the docintel-github-deploy app
+# registration (infrastructure/terraform/entra-id). No client secret exists. Repository
+# variables: AZURE_CLIENT_ID, AZURE_TENANT_ID, AZURE_SUBSCRIPTION_ID (not secrets).
+# Optional repository secret: GHCR_PULL_TOKEN (read:packages), stored as a Container Apps secret.
+on:
+  pull_request:
+    paths:
+      - infrastructure/terraform/**
+      - .github/workflows/infrastructure.yml
+  push:
+    branches: [main]
+    paths:
+      - infrastructure/terraform/dev/**
+      - .github/workflows/infrastructure.yml
+  workflow_dispatch:
+    inputs:
+      apply:
+        description: Apply the plan to Azure (otherwise plan only)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+env:
+  TF_IN_AUTOMATION: "true"
+  TF_INPUT: "false"
+
+jobs:
+  validate:
+    name: Validate Terraform
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Terraform
+        uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_wrapper: false
+
+      - name: Format check
+        run: terraform fmt -check -recursive -diff infrastructure/terraform
+
+      - name: Validate each root
+        run: |
+          for root in entra-id bootstrap dev; do
+            echo "::group::$root"
+            terraform -chdir="infrastructure/terraform/$root" init -backend=false
+            terraform -chdir="infrastructure/terraform/$root" validate
+            echo "::endgroup::"
+          done
+
+  dev:
+    name: Terraform (dev)
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment: dev
+    permissions:
+      contents: read
+      id-token: write # OIDC token for azure/login and the azurerm backend and providers
+    # Never two runs against the same state; a started apply always finishes.
+    concurrency:
+      group: terraform-dev
+      cancel-in-progress: false
+    defaults:
+      run:
+        working-directory: infrastructure/terraform/dev
+    env:
+      ARM_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+      ARM_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+      ARM_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      ARM_USE_OIDC: "true"
+      ARM_USE_AZUREAD: "true"
+      TF_VAR_ghcr_pull_token: ${{ secrets.GHCR_PULL_TOKEN }}
+    steps:
+      - name: Check the pinned subscription
+        working-directory: .
+        env:
+          EXPECTED: 97584fee-0207-41e6-b614-a4692178600c
+        run: |
+          if [ "$ARM_SUBSCRIPTION_ID" != "$EXPECTED" ]; then
+            echo "::error::AZURE_SUBSCRIPTION_ID must be Subscription 1 ($EXPECTED), see docs/deploy/README.md"
+            exit 1
+          fi
+
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Sign in to Azure (OIDC)
+        uses: azure/login@514eba5804f0f7e4d1ff10eb33856fe14bc5f3f2 # v2.3.2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Set up Terraform
+        uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_wrapper: false
+
+      - name: Init
+        run: terraform init
+
+      - name: Plan
+        run: |
+          # An empty secret means "no registry configured" rather than an empty password.
+          if [ -z "$TF_VAR_ghcr_pull_token" ]; then unset TF_VAR_ghcr_pull_token; fi
+          terraform plan -out=dev.tfplan
+          terraform show -no-color dev.tfplan > plan.txt
+          {
+            echo '## Terraform plan (dev)'
+            echo '```'
+            grep -E '^(Plan:|No changes|  # )' plan.txt || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Apply
+        if: github.event_name == 'workflow_dispatch' && inputs.apply
+        run: terraform apply dev.tfplan

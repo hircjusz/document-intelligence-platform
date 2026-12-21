@@ -23,5 +23,11 @@ variable "sign_in_audience" {
 variable "spa_redirect_uris" {
   description = "Panel redirect URIs: the local Vite dev server and, once it exists, the Static Web Apps host (https://<name>.azurestaticapps.net/)."
   type        = list(string)
-  default     = ["http://localhost:5173/"]
+  default     = ["http://localhost:5173/", "https://proud-tree-03da97e0f.5.azurestaticapps.net/"]
+}
+
+variable "github_repository" {
+  description = "GitHub repository (owner/name) whose `dev` environment may deploy to Azure."
+  type        = string
+  default     = "hircjusz/document-intelligence-platform"
 }
