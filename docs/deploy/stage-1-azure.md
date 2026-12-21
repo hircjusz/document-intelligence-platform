@@ -23,10 +23,10 @@ Resources of `rg-docintel-dev` (region Poland Central unless noted):
 | SQL logical server | `sql-docintel-dev-97584f` | Entra-only authentication, admin `docintel-sql-admins`; firewall: Azure services only |
 | SQL database | `DocumentIntelligence` | free offer (GP_S_Gen5_2, 32 GB), `AutoPause` when the monthly allowance runs out |
 | Managed identities | `id-docintel-api`, `id-docintel-worker-ocr` | user-assigned, roles below |
-| Container Apps environment | `cae-docintel-dev` | Consumption only, logs to Log Analytics |
+| Container Apps environment | `cae-docintel-dev` | built-in Consumption workload profile only (per-second billing, scale to zero), logs to Log Analytics |
 | Container app | `ca-docintel-api` | external ingress on 8080, 0.5 vCPU / 1 GiB, 0–2 replicas |
 | Container app | `ca-docintel-worker-ocr` | no ingress, 1 vCPU / 2 GiB, 0–2 replicas, KEDA `azure-servicebus` rule (5 messages per replica) with the worker identity |
-| Static Web App | `stapp-docintel-dev` | Free, West Europe (Static Web Apps is offered in few regions) |
+| Static Web App | `stapp-docintel-dev` | Free, East US 2 (Static Web Apps is offered in few regions and West Europe refused new customers; the content is served from the global edge) |
 
 SKUs and sizes are variables in `infrastructure/terraform/dev/variables.tf` with these cheap values as defaults. Non-secret IDs (API client ID, SQL admin group, allowlist) are in `infrastructure/terraform/dev/terraform.tfvars`, which is committed.
 
@@ -76,10 +76,13 @@ cd ../dev
 terraform init && terraform apply
 terraform output        # panel_url, api_url, ...
 
-# 4. the panel URL as a redirect URI of the panel registration
+# 4. the panel URL as a redirect URI of the panel registration: put panel_url into the
+#    spa_redirect_uris default in entra-id/variables.tf, then
 cd ../entra-id
-terraform apply -var "tenant_id=$TENANT_ID" -var 'spa_redirect_uris=["http://localhost:5173/","<panel_url>"]'
+terraform apply -var "tenant_id=$TENANT_ID"
 ```
+
+The current environment: API `https://ca-docintel-api.salmonsand-3df6fcf4.polandcentral.azurecontainerapps.io`, panel `https://proud-tree-03da97e0f.5.azurestaticapps.net/` (already a redirect URI and the API's CORS origin).
 
 GitHub setup (once):
 

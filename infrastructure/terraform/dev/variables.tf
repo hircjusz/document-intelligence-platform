@@ -14,9 +14,9 @@ variable "environment" {
 }
 
 variable "static_web_app_location" {
-  description = "Region of the Static Web App (offered only in a few regions)."
+  description = "Region of the Static Web App metadata (offered only in a few regions; West Europe refused new customers in December 2026). Content is served from the global edge either way."
   type        = string
-  default     = "westeurope"
+  default     = "eastus2"
 }
 
 # --- Identities and access (outputs of ../entra-id) ------------------------------------------
