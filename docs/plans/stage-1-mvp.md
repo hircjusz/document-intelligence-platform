@@ -168,6 +168,7 @@ Build in `src/DocumentIntelligence.Web/` (Vite, React, TypeScript, Tailwind), us
 - Workflow: apply EF migrations (as a one-off step, signed in as the deployment identity, which is in the SQL Entra admin group), update container app images, deploy the panel to Static Web Apps.
 - The migration step also creates the database users for the two app identities idempotently (`CREATE USER [...] WITH SID = <client id>, TYPE = E` if not present) and adds them to `db_datareader` and `db_datawriter`. If the SID form is refused, give the SQL server an identity with the Directory Readers role and use `FROM EXTERNAL PROVIDER`. [NFR-SEC-7]
 - Manual approval before applying to Azure; deployments only when an Azure environment exists.
+- Delivered: `.github/workflows/deploy.yml` (manual run on `main` in the `dev` environment): temporary SQL firewall rule for the runner, the `migrations` image signed in as the deployment identity through workload identity federation, database users with `WITH SID, TYPE = E`, `az containerapp update` to the `sha-` images, panel build and upload to Static Web Apps. Terraform plan on pull requests was left out: pull request jobs get no Azure access (the federated credential trusts only the `dev` environment), so PRs run fmt and validate and `main` runs the plan. Health probes on both apps; see [docs/deploy/stage-1-azure.md](../deploy/stage-1-azure.md#deploy-a-build).
 
 ### 15. Azure Document Intelligence adapter
 
