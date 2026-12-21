@@ -51,6 +51,7 @@ jobs:
     permissions:
       contents: read
       actions: read # find the newest Container images run
+      packages: read # pull the migrations image from GHCR
       id-token: write # OIDC: azure/login and the migrations container
     steps:
       - name: Check the pinned subscription
@@ -122,6 +123,7 @@ jobs:
           AZURE_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
         run: |
           connection="Server=tcp:${SQL_SERVER}.database.windows.net,1433;Database=${SQL_DATABASE};Authentication=Active Directory Default;Encrypt=True;Connect Timeout=60"
+          docker pull --quiet "$IMAGE"
           dir="$RUNNER_TEMP/oidc"
           mkdir -p "$dir" && chmod 755 "$dir"
           # The free database may be paused; the first attempts wake it up.
