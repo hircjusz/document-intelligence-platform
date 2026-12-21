@@ -83,10 +83,36 @@ describe('documents', () => {
     );
     renderApp(api.fetch, { path: '/documents/d-1?hl=p%C5%82atno%C5%9Bci' });
 
-    const details = await screen.findByRole('complementary', { name: 'Document details' });
+    const details = await screen.findByRole('article', { name: 'Document details' });
     expect(await within(details).findByText('płatności', { selector: 'mark' })).toBeInTheDocument();
     expect(within(details).getByText('Recognized as')).toBeInTheDocument();
     expect(within(details).getByText('uploaded by you', { exact: false })).toBeInTheDocument();
+  });
+
+  it('opens a document on its own page and goes back to the same filters', async () => {
+    renderApp(fakeFetch(workspace([invoice])).fetch, { path: '/?status=completed&sort=title' });
+    await userEvent.click(await screen.findByRole('button', { name: 'Faktura FV 118' }));
+
+    expect(await screen.findByRole('heading', { name: 'Faktura FV 118', level: 1 })).toHaveFocus();
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('link', { name: 'All documents' }));
+
+    expect(await screen.findByRole('table')).toBeInTheDocument();
+    expect(screen.queryByRole('article', { name: 'Document details' })).not.toBeInTheDocument();
+    expect(window.location.pathname + window.location.search).toBe('/?status=completed&sort=title');
+  });
+
+  it('returns to the list after deleting the open document', async () => {
+    const api = fakeFetch(
+      workspace([invoice], (call) => (call.method === 'DELETE' ? new Response(null, { status: 204 }) : undefined)),
+    );
+    renderApp(api.fetch, { path: '/documents/d-1' });
+    const details = await screen.findByRole('article', { name: 'Document details' });
+    await userEvent.click(await within(details).findByRole('button', { name: 'Delete' }));
+
+    expect(await screen.findByRole('heading', { name: 'Documents' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Undo' })).toBeInTheDocument();
   });
 
   it('deletes with Undo', async () => {

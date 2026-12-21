@@ -10,6 +10,7 @@ import { ToastProvider } from './components/Toasts';
 import { UploadDialog } from './components/UploadDialog';
 import { UploadContext, type UploadRequest } from './components/upload';
 import { CategoriesPage } from './pages/CategoriesPage';
+import { DocumentPage } from './pages/DocumentPage';
 import { DocumentsPage } from './pages/DocumentsPage';
 import { LoginPage, type AccessDenied } from './pages/LoginPage';
 import { SearchPage } from './pages/SearchPage';
@@ -94,7 +95,7 @@ function Workspace() {
       <Shell key={auth.user?.id}>
         <Routes>
           <Route path="/" element={<DocumentsPage />} />
-          <Route path="/documents/:id" element={<DocumentsPage />} />
+          <Route path="/documents/:id" element={<DocumentPage />} />
           <Route path="/search" element={<SearchPage />} />
           <Route path="/categories" element={<CategoriesPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />

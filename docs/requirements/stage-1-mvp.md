@@ -51,7 +51,7 @@
 
 | ID | Priority | Requirement | Acceptance criteria |
 |---|---|---|---|
-| DET-1 | Must | Selecting a document shows: title, status, uploaded date, format, size, page count, uploaded by, original file name, tags. Internal IDs are not shown. (F17) | All fields present for a completed document. |
+| DET-1 | Must | Selecting a document opens it on its own page, with "← All documents" back to the same list and filters. It shows: title, status, uploaded date, format, size, page count, uploaded by, original file name, tags. Internal IDs are not shown. (F17) | All fields present for a completed document. |
 | DET-2 | Must | Extracted text per page, with the page number. | A 3-page PDF shows text for pages 1–3. |
 | DET-3 | Must | Category: "Recognized as <category>" with a confidence label when it was detected automatically, or "set by you" when chosen at upload. The user can change it ("Change it if the guess is wrong."). | Changing the category updates the list, counts and search filter. |
 | DET-4 | Must | Failed documents show what happened and advice, with actions "Upload a sharper scan" (primary), "Try again" and "Delete". (F13) | A failed document shows its failure reason message; no engine names appear. |
@@ -110,7 +110,7 @@
 
 | ID | Priority | Requirement | Acceptance criteria |
 |---|---|---|---|
-| MOB-1 | Must | Below ~760 px: top bar instead of sidebar, cards instead of the table, details as a full-screen view with "← All documents". (F3) | At 390 × 844 no horizontal scrolling; search and Upload reachable without scrolling. |
+| MOB-1 | Must | Below ~760 px: top bar instead of sidebar, cards instead of the table, document details adapted to the narrow screen. (F3) | At 390 × 844 no horizontal scrolling; search and Upload reachable without scrolling. |
 
 ## 11. Public API (Stage 1, v1)
 
