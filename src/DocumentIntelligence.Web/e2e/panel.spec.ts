@@ -36,7 +36,7 @@ test('sign in, upload a PDF, wait for Completed, search and open the hit', async
   await expect(result.locator('mark')).toHaveText(marker);
 
   await result.getByRole('link', { name: title }).click();
-  const details = page.getByRole('complementary', { name: 'Document details' });
+  const details = page.getByRole('article', { name: 'Document details' });
   await expect(details.getByRole('heading', { name: title })).toBeVisible();
   const hit = details.locator('mark').first();
   await expect(hit).toHaveText(marker);

@@ -1,4 +1,5 @@
 import { useEffect, useId, useMemo, useRef } from 'react';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useCategories, useDocument, useDocumentHits, useDocumentText, useUpdateDocument } from '../api/queries';
 import type { DocumentStatus, PageMatches } from '../api/types';
 import { useAuth } from '../auth/auth';
@@ -9,18 +10,22 @@ import { useDocumentActions } from '../components/useDocumentActions';
 import { confidenceLabel, formatDateTime, formatLabel, formatSize, plural } from '../lib/format';
 import { segments } from '../lib/highlight';
 
-/** Details of one document (DET-1–DET-5): metadata, category, failure advice and text per page. */
-export function DocumentDetailsPanel({
-  id,
-  highlight,
-  onClose,
-  onDeleted,
-}: {
-  id: string;
-  highlight: string;
-  onClose: () => void;
-  onDeleted: () => void;
-}) {
+/**
+ * One document on its own page (DET-1–DET-5): metadata, category, failure advice and text per page.
+ * The list's filters stay in the URL, so "All documents" goes back to the same list.
+ */
+export function DocumentPage() {
+  const id = useParams().id!;
+  const [params] = useSearchParams();
+  const highlight = params.get('hl') ?? '';
+  const navigate = useNavigate();
+  const listUrl = (() => {
+    const next = new URLSearchParams(params);
+    next.delete('hl');
+    const s = next.toString();
+    return s ? `/?${s}` : '/';
+  })();
+  const onDeleted = () => navigate(listUrl);
   const auth = useAuth();
   const toast = useToast();
   const openUpload = useUpload();
@@ -41,6 +46,11 @@ export function DocumentDetailsPanel({
     return map;
   }, [hits.data]);
 
+  // The list may have been scrolled down. Runs before the effect below, which then moves to the hit.
+  useEffect(() => {
+    document.documentElement.scrollTop = 0;
+  }, [id]);
+
   // Bring the first hit into view once text and offsets are in (DET-5).
   useEffect(() => {
     if (text.data && hits.data) {
@@ -48,18 +58,19 @@ export function DocumentDetailsPanel({
     }
   }, [text.data, hits.data]);
 
+  const loaded = !!doc.data;
   useEffect(() => {
-    heading.current?.focus({ preventScroll: true });
-  }, [id]);
+    if (loaded) heading.current?.focus({ preventScroll: true });
+  }, [id, loaded]);
 
   if (doc.isPending) {
-    return <PanelFrame onClose={onClose}>Loading the document…</PanelFrame>;
+    return <PageFrame listUrl={listUrl}>Loading the document…</PageFrame>;
   }
   if (doc.isError || !doc.data) {
     return (
-      <PanelFrame onClose={onClose}>
+      <PageFrame listUrl={listUrl}>
         <p className="text-sm text-muted">This document is not available. It may have been deleted.</p>
-      </PanelFrame>
+      </PageFrame>
     );
   }
 
@@ -78,12 +89,32 @@ export function DocumentDetailsPanel({
   }
 
   return (
-    <PanelFrame onClose={onClose}>
-      <div className="flex flex-col gap-1.5">
-        <span className="text-xs font-semibold tracking-[0.04em] text-muted uppercase">Selected document</span>
-        <h2 ref={heading} tabIndex={-1} className="text-lg font-bold break-words outline-none">
-          {d.title}
-        </h2>
+    <PageFrame listUrl={listUrl}>
+      <header className="flex flex-col gap-2">
+        <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
+          <h1
+            ref={heading}
+            tabIndex={-1}
+            className="min-w-0 flex-[1_1_320px] text-[28px] leading-tight font-semibold tracking-[-0.01em] break-words outline-none"
+          >
+            {d.title}
+          </h1>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" onClick={() => actions.download(id, d.originalFileName)} className="btn">
+              Download original
+            </button>
+            {d.status !== 'Failed' && (
+              <>
+                <button type="button" onClick={() => actions.reprocess(id, d.title)} className="btn">
+                  Process again
+                </button>
+                <button type="button" onClick={() => actions.remove(id, d.title, onDeleted)} className="btn-danger">
+                  Delete
+                </button>
+              </>
+            )}
+          </div>
+        </div>
         <div className="flex flex-wrap items-center gap-2">
           <StatusStamp status={d.status} />
           <span className="text-[13px] text-muted">{formatDateTime(d.uploadedAt)}</span>
@@ -106,7 +137,7 @@ export function DocumentDetailsPanel({
             </>
           )}
         </p>
-      </div>
+      </header>
 
       {d.status === 'Failed' && (
         <div className="flex flex-col gap-3 rounded-[10px] border border-danger-line bg-danger-soft p-3.5">
@@ -140,18 +171,7 @@ export function DocumentDetailsPanel({
       )}
 
       {d.status !== 'Failed' && (
-        <div className="flex flex-col gap-2.5">
-          {d.category && (
-            <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <span className="text-[13px] font-semibold text-ink-2">
-                {d.category.source === 'user' ? 'Category' : 'Recognized as'}{' '}
-                <span className="text-ink">{d.category.name}</span>
-              </span>
-              <span className="font-mono text-xs text-muted">
-                {d.category.source === 'user' ? 'set by you' : confidenceLabel(d.category.confidence)}
-              </span>
-            </div>
-          )}
+        <div className="card flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
           <div className="flex flex-wrap items-center gap-2.5">
             <label htmlFor={categoryId} className="text-[13px] text-ink-2">
               Category
@@ -170,15 +190,24 @@ export function DocumentDetailsPanel({
                 </option>
               ))}
             </select>
-            <span className="text-xs text-muted">Change it if the guess is wrong.</span>
           </div>
+          {d.category?.source === 'user' && <span className="font-mono text-xs text-muted">set by you</span>}
+          {d.category && d.category.source !== 'user' && (
+            <>
+              <span className="text-[13px] font-semibold text-ink-2">
+                Recognized as <span className="text-ink">{d.category.name}</span>
+              </span>
+              <span className="font-mono text-xs text-muted">{confidenceLabel(d.category.confidence)}</span>
+              <span className="text-xs text-muted">Change it if the guess is wrong.</span>
+            </>
+          )}
         </div>
       )}
 
       {d.status === 'Completed' && (
         <section className="flex flex-col gap-3" aria-label="Extracted text">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <h3 className="text-[13px] font-semibold text-ink-2">Extracted text</h3>
+            <h2 className="text-lg font-semibold">Extracted text</h2>
             {highlight && hits.data && (
               <span className="font-mono text-xs text-muted">
                 {totalHits > 0
@@ -209,44 +238,17 @@ export function DocumentDetailsPanel({
           ))}
         </section>
       )}
-
-      <div className="flex flex-wrap gap-2 border-t border-paper-2 pt-4">
-        <button type="button" onClick={() => actions.download(id, d.originalFileName)} className="btn">
-          Download original
-        </button>
-        {d.status !== 'Failed' && (
-          <>
-            <button type="button" onClick={() => actions.reprocess(id, d.title)} className="btn">
-              Process again
-            </button>
-            <button type="button" onClick={() => actions.remove(id, d.title, onDeleted)} className="btn-danger">
-              Delete
-            </button>
-          </>
-        )}
-      </div>
-    </PanelFrame>
+    </PageFrame>
   );
 }
 
-function PanelFrame({ children, onClose }: { children: React.ReactNode; onClose: () => void }) {
+function PageFrame({ children, listUrl }: { children: React.ReactNode; listUrl: string }) {
   return (
-    <aside
-      aria-label="Document details"
-      className="card relative flex min-w-0 flex-[1_1_320px] flex-col gap-4 p-5 md:max-w-[460px] md:self-start max-md:border-0 max-md:bg-transparent max-md:p-0"
-    >
-      <button type="button" onClick={onClose} className="btn self-start md:hidden">
-        ← All documents
-      </button>
-      <button
-        type="button"
-        onClick={onClose}
-        aria-label="Close details"
-        className="absolute top-3 right-3 h-9 w-9 rounded-lg text-xl leading-none text-ink-2 hover:bg-paper-2 max-md:hidden"
-      >
-        ×
-      </button>
+    <article aria-label="Document details" className="flex min-w-0 flex-col gap-5">
+      <Link to={listUrl} className="btn self-start no-underline">
+        <span aria-hidden="true">←</span> All documents
+      </Link>
       {children}
-    </aside>
+    </article>
   );
 }
