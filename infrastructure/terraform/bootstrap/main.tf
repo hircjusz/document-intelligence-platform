@@ -129,3 +129,26 @@ resource "azurerm_role_assignment" "deploy_rbac_admin" {
     )
   EOT
 }
+
+# Long-running Static Web Apps operations (for example adding a custom domain) are polled at
+# subscription scope (Microsoft.Web/locations/staticSitesOperationStatuses), outside the
+# resource group. That operation type is not in the provider's published list, so the role
+# allows reading Microsoft.Web location-level operation results (no resource data, no writes).
+resource "azurerm_role_definition" "swa_operation_status_reader" {
+  name        = "docintel Static Web Apps operation status reader"
+  scope       = "/subscriptions/${var.subscription_id}"
+  description = "Read the status of Static Web Apps operations (polled by Terraform)."
+
+  permissions {
+    actions = ["Microsoft.Web/locations/*/read"]
+  }
+
+  assignable_scopes = ["/subscriptions/${var.subscription_id}"]
+}
+
+resource "azurerm_role_assignment" "deploy_swa_operation_status" {
+  scope              = "/subscriptions/${var.subscription_id}"
+  role_definition_id = azurerm_role_definition.swa_operation_status_reader.role_definition_resource_id
+  principal_id       = data.azuread_service_principal.github_deploy.object_id
+  principal_type     = "ServicePrincipal"
+}

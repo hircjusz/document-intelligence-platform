@@ -241,6 +241,11 @@ resource "azurerm_static_web_app" "panel" {
   sku_tier            = "Free"
   sku_size            = "Free"
   tags                = local.tags
+
+  lifecycle {
+    # Set by the static-web-apps-deploy action on every upload.
+    ignore_changes = [repository_url, repository_branch]
+  }
 }
 
 # Custom domain of the panel, validated through the CNAME record; Static Web Apps issues and
@@ -251,4 +256,16 @@ resource "azurerm_static_web_app_custom_domain" "panel" {
   static_web_app_id = azurerm_static_web_app.panel.id
   domain_name       = var.panel_custom_domain
   validation_type   = "cname-delegation"
+
+  lifecycle {
+    # Not returned by the API, so an imported or refreshed domain would otherwise be replaced.
+    ignore_changes = [validation_type]
+  }
+}
+
+# The first apply created the domain in Azure but failed while polling the operation (the
+# deployment identity then lacked a subscription-scope read, now granted in ../bootstrap).
+import {
+  to = azurerm_static_web_app_custom_domain.panel[0]
+  id = "/subscriptions/97584fee-0207-41e6-b614-a4692178600c/resourceGroups/rg-docintel-dev/providers/Microsoft.Web/staticSites/stapp-docintel-dev/customDomains/doc-intelligence.dariuszuchman.pl"
 }
