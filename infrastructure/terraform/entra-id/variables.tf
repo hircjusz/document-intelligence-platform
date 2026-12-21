@@ -31,3 +31,9 @@ variable "github_repository" {
   type        = string
   default     = "hircjusz/document-intelligence-platform"
 }
+
+variable "github_oidc_subject_repository" {
+  description = "Repository part of the GitHub OIDC subject claim. GitHub issues subjects with immutable owner and repository IDs (repo:<owner>@<owner id>/<repo>@<repo id>); copy it from the 'subject claim' line that azure/login prints."
+  type        = string
+  default     = "repo:hircjusz@8265924/document-intelligence-platform@1500592192"
+}
