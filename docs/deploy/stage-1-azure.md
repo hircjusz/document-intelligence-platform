@@ -50,7 +50,7 @@ Database users for the two app identities (`db_datareader`, `db_datawriter`) are
 
 The apps get endpoints and their identity's client ID as plain environment variables, never keys or connection strings: `Storage__Blob__ServiceUri`, `Messaging__ServiceBus__FullyQualifiedNamespace`, `Sql__Server`, `Sql__Database`, the matching `*__ManagedIdentityClientId`, `APPLICATIONINSIGHTS_CONNECTION_STRING` with `AzureMonitor__ManagedIdentityClientId`; the API also `AzureAd__ClientId`, `Access__AllowedUsers` and `Cors__AllowedOrigins__0` (the Static Web App origin). The only secret is the GHCR pull token (`ghcr-pull-token`, ADR 0009), and only when `TF_VAR_ghcr_pull_token` is set.
 
-Terraform creates each app with a placeholder image (`mcr.microsoft.com/dotnet/samples:aspnetapp`) and then ignores the image: the deployment workflow (task 14) rolls out `ghcr.io/hircjusz/document-intelligence-*:sha-<commit>`.
+Terraform creates each app with a placeholder image (`mcr.microsoft.com/dotnet/samples:aspnetapp`) and then ignores the image: the **Deploy** workflow rolls out `ghcr.io/hircjusz/document-intelligence-*:sha-<commit>`. Both apps have HTTP probes on port 8080: liveness `/health/live`, readiness `/health/ready` (every 30 s, up to 10 failures, so a replica waits for a paused free database to resume).
 
 ## Create from a clean subscription
 
@@ -105,10 +105,22 @@ The `dev` environment exists in the repository settings and accepts deployments 
 
 The owner can also run `terraform plan`/`apply` locally in `infrastructure/terraform/dev` after the account check above (the state is locked while a run holds it).
 
+## Deploy a build
+
+GitHub → Actions → **Deploy** → Run workflow on `main` (optionally with a full commit SHA; empty = the newest `main` commit whose images the Container images workflow pushed). In the `dev` environment, signed in over OIDC, it:
+
+1. admits the runner's IP to the SQL firewall with a temporary rule (removed at the end, also on failure);
+2. runs the `migrations` image of that commit against `DocumentIntelligence`, signed in as the deployment identity (a member of `docintel-sql-admins`) through workload identity federation (`Authentication=Active Directory Default` with a GitHub OIDC token file); retried while the free database resumes;
+3. creates the database users `id-docintel-api` and `id-docintel-worker-ocr` if missing (`CREATE USER ... WITH SID = <client ID as bytes>, TYPE = E`, no Graph lookup) and adds them to `db_datareader` and `db_datawriter`;
+4. sets the worker and API images to `sha-<commit>` and waits for `/health/ready` on the API;
+5. builds the panel of the same commit (`VITE_AUTH_MODE=entra`, `VITE_API_BASE_URL` = the API URL, panel client ID and API scope) and uploads `dist/` to `stapp-docintel-dev` with its deployment token (read at run time, never stored).
+
+The container apps pull from GHCR with the `ghcr-pull-token` secret, which Terraform sets from the `GHCR_PULL_TOKEN` repository secret: after adding or rotating that secret, run **Infrastructure** with apply before **Deploy**.
+
 ## After a fresh apply
 
 - Role assignments can take a few minutes to propagate; the first minutes may show authorization errors in the app logs. The worker retries.
-- The apps run the placeholder image until the deployment pipeline (task 14) deploys real images and creates the database users.
+- The apps run the placeholder image (and fail their health probes) until the **Deploy** workflow deploys real images and creates the database users.
 - Add the user IDs that may use the panel to `allowed_users` in `terraform.tfvars` ([entra-id.md](entra-id.md#finding-a-users-id-for-the-allowlist)).
 - To connect to the database from your machine (for example with SSMS, Entra MFA sign-in), add your IP to `sql_client_ip_ranges` temporarily and disconnect when done: open connections keep the free database awake and use its allowance.
 

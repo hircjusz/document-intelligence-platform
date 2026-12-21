@@ -1,0 +1,237 @@
+name: Deploy
+
+# Deploys a build to the Azure dev environment (Stage 1 task 14, ADR 0011, ADR 0012,
+# docs/deploy/stage-1-azure.md). Started by hand (Actions > Deploy > Run workflow, branch main):
+# the manual start is the approval gate.
+#
+# 1. Picks the commit to deploy: the input, or the newest main commit with pushed images
+#    (Container images workflow, tags sha-<commit>).
+# 2. Applies the EF Core migrations with the migrations image, signed in to Azure SQL as the
+#    deployment identity (member of the SQL Entra admin group) through workload identity
+#    federation; the runner's IP is admitted by a temporary firewall rule.
+# 3. Creates the database users of the two app identities (CREATE USER ... WITH SID, TYPE = E)
+#    and their roles, idempotently.
+# 4. Rolls the API and the OCR worker to the images of that commit.
+# 5. Builds the panel from the same commit with the dev settings and uploads it to Static Web Apps.
+on:
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: Full commit SHA to deploy (empty = newest main commit with images)
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-dev
+  cancel-in-progress: false
+
+env:
+  RESOURCE_GROUP: rg-docintel-dev
+  API_APP: ca-docintel-api
+  WORKER_APP: ca-docintel-worker-ocr
+  STATIC_WEB_APP: stapp-docintel-dev
+  SQL_SERVER: sql-docintel-dev-97584f
+  SQL_DATABASE: DocumentIntelligence
+  API_IDENTITY: id-docintel-api
+  WORKER_IDENTITY: id-docintel-worker-ocr
+  # Panel registration and API scope (outputs of infrastructure/terraform/entra-id; not secrets).
+  ENTRA_CLIENT_ID: c6b071a8-0298-47b4-978a-aa33b1ca3851
+  ENTRA_API_SCOPE: api://f6149630-afc9-44be-a975-91ac19fd4eed/Documents.ReadWrite
+
+jobs:
+  deploy:
+    name: Deploy to dev
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: dev
+    permissions:
+      contents: read
+      actions: read # find the newest Container images run
+      id-token: write # OIDC: azure/login and the migrations container
+    steps:
+      - name: Check the pinned subscription
+        env:
+          SUBSCRIPTION: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+        run: |
+          if [ "$SUBSCRIPTION" != "97584fee-0207-41e6-b614-a4692178600c" ]; then
+            echo "::error::AZURE_SUBSCRIPTION_ID must be Subscription 1, see docs/deploy/README.md"
+            exit 1
+          fi
+
+      - name: Pick the commit
+        id: commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT: ${{ inputs.commit }}
+        run: |
+          commit="$INPUT"
+          if [ -z "$commit" ]; then
+            commit=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow images.yml --branch main \
+              --status success --limit 1 --json headSha --jq '.[0].headSha')
+          fi
+          if ! [[ "$commit" =~ ^[0-9a-f]{40}([0-9a-f]{24})?$ ]]; then
+            echo "::error::Not a full commit SHA: '$commit'"
+            exit 1
+          fi
+          owner="${GITHUB_REPOSITORY_OWNER,,}"
+          {
+            echo "sha=$commit"
+            echo "api=ghcr.io/$owner/document-intelligence-api:sha-$commit"
+            echo "worker=ghcr.io/$owner/document-intelligence-worker-ocr:sha-$commit"
+            echo "migrations=ghcr.io/$owner/document-intelligence-migrations:sha-$commit"
+          } >> "$GITHUB_OUTPUT"
+          echo "Deploying \`$commit\`" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Check out the deployed commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ steps.commit.outputs.sha }}
+          persist-credentials: false
+
+      - name: Sign in to Azure (OIDC)
+        uses: azure/login@514eba5804f0f7e4d1ff10eb33856fe14bc5f3f2 # v2.3.2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Admit the runner to the SQL firewall
+        id: firewall
+        run: |
+          ip=$(curl -fsS https://api.ipify.org)
+          rule="github-deploy-${GITHUB_RUN_ID}"
+          az sql server firewall-rule create -g "$RESOURCE_GROUP" -s "$SQL_SERVER" -n "$rule" \
+            --start-ip-address "$ip" --end-ip-address "$ip" --output none
+          echo "rule=$rule" >> "$GITHUB_OUTPUT"
+
+      - name: Apply migrations
+        env:
+          IMAGE: ${{ steps.commit.outputs.migrations }}
+          AZURE_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+          AZURE_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+        run: |
+          connection="Server=tcp:${SQL_SERVER}.database.windows.net,1433;Database=${SQL_DATABASE};Authentication=Active Directory Default;Encrypt=True;Connect Timeout=60"
+          dir="$RUNNER_TEMP/oidc"
+          mkdir -p "$dir" && chmod 755 "$dir"
+          # The free database may be paused; the first attempts wake it up.
+          for attempt in 1 2 3 4 5; do
+            # A fresh GitHub OIDC token for each attempt (they are short-lived); the container's
+            # DefaultAzureCredential exchanges it like azure/login (workload identity).
+            curl -fsS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+              "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=api://AzureADTokenExchange" | jq -r .value > "$dir/token"
+            chmod 644 "$dir/token"
+            if docker run --rm -v "$dir:/oidc:ro" \
+                -e AZURE_CLIENT_ID -e AZURE_TENANT_ID -e AZURE_FEDERATED_TOKEN_FILE=/oidc/token \
+                "$IMAGE" --connection "$connection"; then
+              rm -f "$dir/token"
+              exit 0
+            fi
+            echo "Attempt $attempt failed; retrying in 30 s"
+            sleep 30
+          done
+          rm -f "$dir/token"
+          exit 1
+
+      - name: Create database users for the app identities
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Set-PSRepository PSGallery -InstallationPolicy Trusted
+          Install-Module SqlServer -MinimumVersion 22.0 -Scope CurrentUser -Force -AllowClobber
+          $token = az account get-access-token --resource https://database.windows.net/ --query accessToken -o tsv
+          $sql = ''
+          foreach ($name in @($env:API_IDENTITY, $env:WORKER_IDENTITY)) {
+            $clientId = az identity show -g $env:RESOURCE_GROUP -n $name --query clientId -o tsv
+            if ($clientId -notmatch '^[0-9a-fA-F-]{36}$') { throw "No client ID for $name" }
+            # SID = the client ID as bytes; no Microsoft Graph lookup needed (ADR 0012).
+            $sql += @"
+          IF NOT EXISTS (SELECT 1 FROM sys.database_principals WHERE name = N'$name')
+          BEGIN
+            DECLARE @sid_$($name.Replace('-', '_')) nvarchar(max) = CONVERT(nvarchar(max), CONVERT(varbinary(16), CAST('$clientId' AS uniqueidentifier)), 1);
+            EXEC (N'CREATE USER [$name] WITH SID = ' + @sid_$($name.Replace('-', '_')) + N', TYPE = E');
+          END;
+          ALTER ROLE db_datareader ADD MEMBER [$name];
+          ALTER ROLE db_datawriter ADD MEMBER [$name];
+
+          "@
+          }
+          Invoke-Sqlcmd -ServerInstance "$($env:SQL_SERVER).database.windows.net" -Database $env:SQL_DATABASE `
+            -AccessToken $token -Query $sql -QueryTimeout 120 -ConnectionTimeout 60 -Encrypt Mandatory
+          Invoke-Sqlcmd -ServerInstance "$($env:SQL_SERVER).database.windows.net" -Database $env:SQL_DATABASE `
+            -AccessToken $token -Encrypt Mandatory `
+            -Query "SELECT p.name, r.name AS role FROM sys.database_role_members m JOIN sys.database_principals p ON p.principal_id = m.member_principal_id JOIN sys.database_principals r ON r.principal_id = m.role_principal_id WHERE p.type = 'E' ORDER BY p.name, r.name" |
+            Format-Table | Out-String | Write-Host
+
+      - name: Remove the SQL firewall rule
+        if: always() && steps.firewall.outputs.rule != ''
+        env:
+          RULE: ${{ steps.firewall.outputs.rule }}
+        run: az sql server firewall-rule delete -g "$RESOURCE_GROUP" -s "$SQL_SERVER" -n "$RULE" --output none
+
+      - name: Roll out the API and the OCR worker
+        env:
+          API_IMAGE: ${{ steps.commit.outputs.api }}
+          WORKER_IMAGE: ${{ steps.commit.outputs.worker }}
+        run: |
+          az containerapp update -g "$RESOURCE_GROUP" -n "$WORKER_APP" --image "$WORKER_IMAGE" --output none
+          az containerapp update -g "$RESOURCE_GROUP" -n "$API_APP" --image "$API_IMAGE" --output none
+          fqdn=$(az containerapp show -g "$RESOURCE_GROUP" -n "$API_APP" --query properties.configuration.ingress.fqdn -o tsv)
+          echo "API_URL=https://$fqdn" >> "$GITHUB_ENV"
+          # Wake the API (it scales to zero) and wait until it reports ready.
+          for attempt in $(seq 1 20); do
+            status=$(curl -s -o /dev/null -w '%{http_code}' "https://$fqdn/health/ready" || true)
+            echo "health/ready: $status"
+            if [ "$status" = "200" ]; then break; fi
+            sleep 15
+          done
+          if [ "$status" != "200" ]; then
+            echo "::warning::The API did not report ready; check the container app logs."
+          fi
+          echo "API: https://$fqdn" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: src/DocumentIntelligence.Web/.nvmrc
+          cache: npm
+          cache-dependency-path: src/DocumentIntelligence.Web/package-lock.json
+
+      - name: Build the panel
+        working-directory: src/DocumentIntelligence.Web
+        env:
+          VITE_AUTH_MODE: entra
+          VITE_API_BASE_URL: ${{ env.API_URL }}
+          VITE_ENTRA_CLIENT_ID: ${{ env.ENTRA_CLIENT_ID }}
+          VITE_ENTRA_API_SCOPE: ${{ env.ENTRA_API_SCOPE }}
+        run: |
+          npm ci
+          npm run build
+
+      - name: Get the Static Web Apps deployment token
+        id: swa
+        run: |
+          token=$(az staticwebapp secrets list -g "$RESOURCE_GROUP" -n "$STATIC_WEB_APP" --query properties.apiKey -o tsv)
+          echo "::add-mask::$token"
+          echo "token=$token" >> "$GITHUB_OUTPUT"
+          host=$(az staticwebapp show -g "$RESOURCE_GROUP" -n "$STATIC_WEB_APP" --query defaultHostname -o tsv)
+          echo "Panel: https://$host/" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the panel to Static Web Apps
+        uses: Azure/static-web-apps-deploy@4d27395796ac319302594769cfe812bd207490b1 # v1
+        with:
+          azure_static_web_apps_api_token: ${{ steps.swa.outputs.token }}
+          action: upload
+          app_location: src/DocumentIntelligence.Web/dist
+          skip_app_build: true
+          skip_api_build: true

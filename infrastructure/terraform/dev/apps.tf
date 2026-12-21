@@ -111,6 +111,25 @@ resource "azurerm_container_app" "api" {
           value = env.value
         }
       }
+
+      # Health probes (ADR 0014): /health/live runs no checks; /health/ready checks the
+      # database and Blob (worker: also the queue consumer), so a replica gets traffic
+      # only once a paused free database has resumed.
+      liveness_probe {
+        transport        = "HTTP"
+        port             = 8080
+        path             = "/health/live"
+        interval_seconds = 30
+      }
+
+      readiness_probe {
+        transport               = "HTTP"
+        port                    = 8080
+        path                    = "/health/ready"
+        interval_seconds        = 30
+        timeout                 = 10
+        failure_count_threshold = 10
+      }
     }
   }
 
@@ -169,6 +188,25 @@ resource "azurerm_container_app" "worker_ocr" {
           name  = env.key
           value = env.value
         }
+      }
+
+      # Health probes (ADR 0014): /health/live runs no checks; /health/ready checks the
+      # database and Blob (worker: also the queue consumer), so a replica gets traffic
+      # only once a paused free database has resumed.
+      liveness_probe {
+        transport        = "HTTP"
+        port             = 8080
+        path             = "/health/live"
+        interval_seconds = 30
+      }
+
+      readiness_probe {
+        transport               = "HTTP"
+        port                    = 8080
+        path                    = "/health/ready"
+        interval_seconds        = 30
+        timeout                 = 10
+        failure_count_threshold = 10
       }
     }
 
