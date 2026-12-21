@@ -22,6 +22,12 @@ public sealed class SqlOptions
     public string? ManagedIdentityClientId { get; set; }
 
     /// <summary>
+    /// Connection timeout in Azure. The free (serverless) database pauses when idle and takes up
+    /// to about a minute to resume, so the 15 s default fails the first requests after a pause.
+    /// </summary>
+    public int ConnectTimeoutSeconds { get; set; } = 60;
+
+    /// <summary>
     /// Returns the connection string to use: the configured one, or one that signs in to Azure SQL
     /// with the managed identity (Entra-only authentication, no password; ADR 0012).
     /// </summary>
@@ -52,6 +58,7 @@ public sealed class SqlOptions
             UserID = options.ManagedIdentityClientId,
             Encrypt = SqlConnectionEncryptOption.Mandatory,
             TrustServerCertificate = false,
+            ConnectTimeout = options.ConnectTimeoutSeconds,
         };
 
         return (builder.ConnectionString, mode);

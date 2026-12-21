@@ -36,7 +36,18 @@ public static class DependencyInjection
         services.TryAddSingleton(TimeProvider.System);
 
         services.AddDbContext<DocumentIntelligenceDbContext>(options =>
-            options.UseSqlServer(SqlOptions.ResolveConnectionString(configuration).ConnectionString));
+        {
+            var (connectionString, mode) = SqlOptions.ResolveConnectionString(configuration);
+            options.UseSqlServer(connectionString, sql =>
+            {
+                // Azure SQL: retry transient errors such as 40613 "database not currently
+                // available" while a paused serverless database resumes.
+                if (mode == ConnectionMode.ManagedIdentity)
+                {
+                    sql.EnableRetryOnFailure(maxRetryCount: 6, maxRetryDelay: TimeSpan.FromSeconds(15), errorNumbersToAdd: null);
+                }
+            });
+        });
         services.AddScoped<IDocumentRepository, DocumentRepository>();
         services.AddScoped<IDocumentReader, DocumentReader>();
         services.AddScoped<ICategoryRepository, CategoryRepository>();
