@@ -47,6 +47,8 @@ locals {
     AzureAd__ClientId       = var.api_client_id
     Access__AllowedUsers    = join(",", var.allowed_users)
     Cors__AllowedOrigins__0 = "https://${azurerm_static_web_app.panel.default_host_name}"
+    }, var.panel_custom_domain == null ? {} : {
+    Cors__AllowedOrigins__1 = "https://${var.panel_custom_domain}"
   })
 
   worker_ocr_env = merge(local.common_env, local.identity_env.worker_ocr, {
@@ -239,4 +241,14 @@ resource "azurerm_static_web_app" "panel" {
   sku_tier            = "Free"
   sku_size            = "Free"
   tags                = local.tags
+}
+
+# Custom domain of the panel, validated through the CNAME record; Static Web Apps issues and
+# renews the TLS certificate for free.
+resource "azurerm_static_web_app_custom_domain" "panel" {
+  count = var.panel_custom_domain == null ? 0 : 1
+
+  static_web_app_id = azurerm_static_web_app.panel.id
+  domain_name       = var.panel_custom_domain
+  validation_type   = "cname-delegation"
 }

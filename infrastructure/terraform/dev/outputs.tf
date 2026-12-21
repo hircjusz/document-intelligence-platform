@@ -26,6 +26,11 @@ output "panel_url" {
   value       = "https://${azurerm_static_web_app.panel.default_host_name}/"
 }
 
+output "panel_custom_url" {
+  description = "Panel URL on the custom domain, when one is set."
+  value       = var.panel_custom_domain == null ? null : "https://${var.panel_custom_domain}/"
+}
+
 output "sql_server_fqdn" {
   value = azurerm_mssql_server.this.fully_qualified_domain_name
 }

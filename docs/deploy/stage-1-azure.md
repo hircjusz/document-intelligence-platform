@@ -105,6 +105,14 @@ The `dev` environment exists in the repository settings and accepts deployments 
 
 The owner can also run `terraform plan`/`apply` locally in `infrastructure/terraform/dev` after the account check above (the state is locked while a run holds it).
 
+## Panel on a custom domain
+
+The panel is also served at `https://doc-intelligence.dariuszuchman.pl/` (variable `panel_custom_domain` in `dev/terraform.tfvars`). Requirements, in this order:
+
+1. DNS (the owner's zone at hostido): `doc-intelligence  CNAME  proud-tree-03da97e0f.5.azurestaticapps.net.`
+2. Once it resolves (`nslookup -type=CNAME doc-intelligence.dariuszuchman.pl`), run **Infrastructure** with apply: it adds the custom domain to the Static Web App (validated through the CNAME; free managed certificate) and the origin to the API's `Cors__AllowedOrigins__1`.
+3. The host is a SPA redirect URI of `docintel-panel` (`spa_redirect_uris` in `entra-id`). The panel uses its current origin as the redirect URI, so no rebuild is needed.
+
 ## Deploy a build
 
 GitHub → Actions → **Deploy** → Run workflow on `main` (optionally with a full commit SHA; empty = the newest `main` commit whose images the Container images workflow pushed). In the `dev` environment, signed in over OIDC, it:

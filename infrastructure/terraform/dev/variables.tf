@@ -48,6 +48,12 @@ variable "sql_client_ip_ranges" {
   default     = {}
 }
 
+variable "panel_custom_domain" {
+  description = "Custom host name of the panel (a CNAME to the Static Web App's default host must exist before apply). Null: only the default host."
+  type        = string
+  default     = null
+}
+
 # --- Container images and registry -------------------------------------------------------------
 
 variable "api_image" {
