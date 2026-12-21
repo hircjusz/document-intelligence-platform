@@ -183,6 +183,50 @@ docker compose --profile app down           # the profile is needed to stop the 
 - When using an Azure SDK or .NET API, check the current Microsoft Learn docs rather than relying on memory.
 - **Azure subscription: always `Subscription 1` (ID `97584fee-0207-41e6-b614-a4692178600c`), the owner's personal account.** The owner's machine is also signed in to other tenants and subscriptions (Legisratios) that must never be used for this project. Details in `docs/deploy/README.md`. Before any `az` or Terraform command, check `az account show --query "{name:name, id:id}"` and switch with `az account set --subscription 97584fee-0207-41e6-b614-a4692178600c` if needed. Terraform pins the subscription ID in the provider configuration; CI uses the same ID (ADR 0011).
 
+## React components (web panel)
+
+Build every screen in `src/DocumentIntelligence.Web` from blocks: a page composes components, and a component composes its own subcomponents. Apply this to new code and to the parts of existing files you change; do not refactor untouched screens in the same pull request.
+
+**Layers**
+
+| Layer | Where | Does |
+|---|---|---|
+| Page | `src/pages/<Name>Page.tsx` | One per route. Reads the URL, calls the query hooks, picks the loading, error, empty or data state, and composes components. Little markup of its own. |
+| Feature component | `src/components/<feature>/` (e.g. `documents/DocumentTable.tsx`) | One part of a screen that knows the domain (`DocumentFilters`, `DocumentTable`, `ExtractedText`). |
+| Subcomponent | Same file as its parent, not exported; own file in the same feature folder once it is reused, has its own state or effects, or makes the parent hard to read | One piece of its parent (`DocumentRow` in `DocumentTable`). |
+| Shared UI block | `src/components/` (e.g. `Chips`, `StatusStamp`) | Reusable look and behavior with no API calls or routing; everything comes in through props. |
+
+**When to extract**
+
+- The markup is a part you can name (filters, table, pagination, failure notice), even if it is used once.
+- The same markup or class list appears a second time: reuse or extract it instead of copying. First check `src/components/` and the classes in `src/index.css` (`btn`, `btn-primary`, `btn-danger`, `field`, `label`, `card`, `sheet`).
+- A part has its own state, effect or mutation: move that state down into it.
+- A component passes about 150 lines, or a comment is needed to mark its sections.
+- Do not extract a wrapper around one or two elements that adds no name, behavior or reuse, and do not add props for uses that do not exist yet.
+
+**How to write a block**
+
+- One responsibility, a name that says what it shows, and small typed props: pass the data it needs and callbacks named `on<Event>`. Use generated API types from `src/api/types.ts`; do not redeclare them.
+- Prefer composition (`children`) to a growing list of boolean flags. When a parent only forwards props through several levels, compose the child higher up instead.
+- Keep state in the lowest component that needs it; share it by lifting it to the closest common parent. Filters, paging and the open document stay in the URL, server data stays in TanStack Query. Never copy either into `useState`.
+- Declare components at module level, never inside another component: a nested definition is a new type on every render and loses its state.
+- Logic without markup goes to a `use<Name>` hook next to its component, pure functions to `src/lib/`, API calls to `src/api/`. A `.tsx` file exports only components (ESLint `react-refresh`), so hooks and contexts get their own `.ts` file, like `toast.ts` next to `Toasts.tsx`.
+- Each block keeps its own accessibility (labels, roles, focus) and its phone layout.
+- Test behavior through the screen (`src/App.test.tsx`, `renderApp`); add a separate component test when a block has logic of its own or is reused.
+
+Example: the target split of the documents screen (today most of it is still in `DocumentsPage.tsx`; extract a block when you change that part).
+
+```
+DocumentsPage                 URL params, queries, which state to show
+├─ DocumentFilters            category and status
+│  └─ Chips                   shared UI block
+├─ DocumentTable              columns and sorting
+│  └─ DocumentRow             one document
+│     ├─ StatusStamp          shared UI block
+│     └─ DocumentRowActions   download, process again, delete
+└─ Pagination                 shared UI block
+```
+
 ## Target architecture (end state, not day one)
 
 ```
