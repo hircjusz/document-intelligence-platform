@@ -23,7 +23,7 @@ resource "azuread_application_federated_identity_credential" "github_dev" {
   description    = "GitHub Actions jobs in the dev environment of ${var.github_repository}."
   audiences      = ["api://AzureADTokenExchange"]
   issuer         = "https://token.actions.githubusercontent.com"
-  subject        = "repo:${var.github_repository}:environment:dev"
+  subject        = "${var.github_oidc_subject_repository}:environment:dev"
 }
 
 # Entra admin of the Azure SQL logical server (Entra-only authentication). Members: the owner

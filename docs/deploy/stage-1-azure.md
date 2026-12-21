@@ -93,6 +93,8 @@ gh variable set AZURE_SUBSCRIPTION_ID --body 97584fee-0207-41e6-b614-a4692178600
 gh secret set GHCR_PULL_TOKEN   # optional: a token with read:packages only
 ```
 
+The federated credential matches GitHub's subject claim, which carries immutable owner and repository IDs (`repo:hircjusz@8265924/document-intelligence-platform@1500592192:environment:dev`, variable `github_oidc_subject_repository` in `entra-id`). If sign-in fails with `AADSTS700213`, copy the "subject claim" line from the `azure/login` log into that variable and apply `entra-id` again.
+
 The `dev` environment exists in the repository settings and accepts deployments from `main` only. Required reviewers are not available for private repositories on the free GitHub plan, so the approval gate is the manual start of the apply (below).
 
 ## Change the environment
