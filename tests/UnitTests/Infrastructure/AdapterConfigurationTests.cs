@@ -112,6 +112,23 @@ public sealed class AdapterConfigurationTests
         Assert.Equal(ClientId, builder.UserID);
         Assert.Empty(builder.Password);
         Assert.Equal(SqlConnectionEncryptOption.Mandatory, builder.Encrypt);
+        // A paused serverless database takes up to a minute to resume (the 15 s default fails).
+        Assert.Equal(60, builder.ConnectTimeout);
+    }
+
+    [Fact]
+    public void Sql_connect_timeout_in_azure_is_configurable()
+    {
+        var configuration = Configuration(new()
+        {
+            ["Sql:Server"] = "sql-docintel-dev.database.windows.net",
+            ["Sql:ManagedIdentityClientId"] = ClientId,
+            ["Sql:ConnectTimeoutSeconds"] = "90",
+        });
+
+        var (connectionString, _) = SqlOptions.ResolveConnectionString(configuration);
+
+        Assert.Equal(90, new SqlConnectionStringBuilder(connectionString).ConnectTimeout);
     }
 
     public static TheoryData<string?, string?> IncompleteAzureSettings => new()
