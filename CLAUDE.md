@@ -14,7 +14,7 @@ It is a product in its own right, not a module of another system.
 
 ## Current state and focus
 
-- The .NET 10 solution skeleton exists (`DocumentIntelligence.slnx`): layered projects, architecture tests and CI (Stage 1 task 1). The local Docker Compose stack runs (task 2). Domain model (`Document`, `DocumentPage`, `Category`), EF Core migrations and the full-text index exist (task 3). Read, manage and search endpoints and category CRUD exist (task 7). `POST /api/documents` uploads a file to Blob and queues it through a transactional outbox (task 4). The OCR worker consumes the queue, extracts text page by page (text layer or Tesseract OCR) and stores it, so uploaded documents become searchable (task 5). Container images for the API, the OCR worker and the EF Core migrations bundle run in the Compose profile `app` (task 11). After extraction the worker assigns a category by keyword scoring unless a user chose one (task 6). Both hosts export telemetry through the Microsoft OpenTelemetry Distro when configured and serve health probes (task 8). The API requires Entra ID bearer tokens with the `Documents.ReadWrite` scope from allowlisted users, with a Development scheme for local work (task 9). GitHub Actions pushes the three images to GHCR on merges to `main` (task 12).
+- The .NET 10 solution skeleton exists (`DocumentIntelligence.slnx`): layered projects, architecture tests and CI (Stage 1 task 1). The local Docker Compose stack runs (task 2). Domain model (`Document`, `DocumentPage`, `Category`), EF Core migrations and the full-text index exist (task 3). Read, manage and search endpoints and category CRUD exist (task 7). `POST /api/documents` uploads a file to Blob and queues it through a transactional outbox (task 4). The OCR worker consumes the queue, extracts text page by page (text layer or Tesseract OCR) and stores it, so uploaded documents become searchable (task 5). Container images for the API, the OCR worker and the EF Core migrations bundle run in the Compose profile `app` (task 11). After extraction the worker assigns a category by keyword scoring unless a user chose one (task 6). Both hosts export telemetry through the Microsoft OpenTelemetry Distro when configured and serve health probes (task 8). The API requires Entra ID bearer tokens with the `Documents.ReadWrite` scope from allowlisted users, with a Development scheme for local work (task 9). GitHub Actions pushes the three images to GHCR on merges to `main` (task 12). The Azure dev environment is defined in Terraform (`infrastructure/terraform/{entra-id,bootstrap,dev}`) with an OIDC deployment identity and the `Infrastructure` workflow (task 13).
 - **Current focus: Stage 1, Document Processing MVP** (see Roadmap).
 - Stage 1 plan: `docs/plans/stage-1-mvp.md`; requirements: `docs/requirements/`; decisions: `docs/adr/`; AI-200 backlog: `docs/ai-200/learning-backlog.md`.
 - Commands are listed under Build and test below. Add new ones there when the task that creates them is merged; do not invent them.
@@ -112,6 +112,19 @@ OTEL_EXPORTER_OTLP_ENDPOINT="http://localhost:4317" dotnet run --project src/Doc
 - API endpoints are minimal APIs in `src/DocumentIntelligence.Api/Endpoints`, with public contract records in `Contracts/` (enum values mapped to stable strings there). Use cases live in `Application` (`DocumentQueries`, `DocumentCommands`, `ReprocessDocument`, `DocumentContent`, `SearchService`, `CategoryService`); errors are Application exceptions (`NotFoundException`, `RequestValidationException`, `ConflictException`) mapped to problem details by `ApiExceptionHandler`.
 - Global search: `SearchQuery` turns user text into a `CONTAINS` condition (quoted text = phrase, other words ANDed, all on one page; only letters and digits reach SQL, so no full-text operators can be injected). SQL full-text picks and ranks the pages; `TextMatcher` (same case- and accent-folding, `ł` → `l`) finds offsets for match counts, snippets and highlighting.
 - Architecture tests (`tests/ArchitectureTests`) enforce ADR 0002: allowed project references per layer, no type-level dependencies across forbidden layers, no engine or vendor SDK namespaces in `Domain` or `Application`. A new project under `src/` fails the tests until it gets a rule in `Layers.cs`.
+
+Azure environment (Terraform, task 13; runbook `docs/deploy/stage-1-azure.md`). Always check the account first:
+
+```bash
+az account show --query "{name:name, id:id, user:user.name}" -o table   # must be Subscription 1
+terraform fmt -check -recursive infrastructure/terraform                   # formatting check, as in CI
+terraform -chdir=infrastructure/terraform/dev init                         # state in stdocinteltf97584f (Entra auth)
+terraform -chdir=infrastructure/terraform/dev plan
+terraform -chdir=infrastructure/terraform/dev output
+# CI: Actions > Infrastructure > Run workflow (main, "apply" ticked) plans and applies over OIDC
+```
+
+- Terraform roots: `entra-id` and `bootstrap` are applied once by the owner (local state, git-ignored); `dev` keeps its state in Azure Storage and is applied by the `Infrastructure` workflow in the `dev` GitHub environment (main only) as `docintel-github-deploy`, or by the owner. Non-secret IDs live in `dev/terraform.tfvars`; the only secret is `TF_VAR_ghcr_pull_token` (GitHub secret `GHCR_PULL_TOKEN`). Container app images are ignored by Terraform after creation; the deployment workflow (task 14) sets them. The free SQL database uses `azapi_resource` because azurerm lacks the free-offer arguments.
 
 ## Local stack (Docker Compose)
 

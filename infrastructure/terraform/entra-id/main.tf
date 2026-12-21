@@ -1,4 +1,5 @@
 # Entra ID app registrations for Stage 1 (ADR 0006, ADR 0015, docs/deploy/entra-id.md).
+# The deployment identity and the SQL admin group are in github-deploy.tf (ADR 0011, ADR 0012).
 # Applied once by the owner, separately from the Azure resources: creating app registrations
 # needs directory rights that the GitHub Actions deployment identity does not have (ADR 0011).
 

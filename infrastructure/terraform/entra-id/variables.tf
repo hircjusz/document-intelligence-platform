@@ -25,3 +25,9 @@ variable "spa_redirect_uris" {
   type        = list(string)
   default     = ["http://localhost:5173/"]
 }
+
+variable "github_repository" {
+  description = "GitHub repository (owner/name) whose `dev` environment may deploy to Azure."
+  type        = string
+  default     = "hircjusz/document-intelligence-platform"
+}

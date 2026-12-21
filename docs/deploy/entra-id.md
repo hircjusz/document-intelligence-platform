@@ -9,6 +9,8 @@ Sign-in for the panel and token validation in the API ([ADR 0006](../adr/0006-en
 
 Neither has a client secret or certificate. Service clients (CRM, client credentials) come later and get their own registration and an app role.
 
+The same Terraform root also creates the GitHub Actions deployment identity `docintel-github-deploy` (OIDC federated credential for the `dev` environment, no secret, ADR 0011) and the Entra group `docintel-sql-admins` that administers the Azure SQL server; see [stage-1-azure.md](stage-1-azure.md).
+
 ## Create them with Terraform (recommended)
 
 Applied once by the owner from their machine. The GitHub Actions deployment identity cannot create app registrations (ADR 0015).

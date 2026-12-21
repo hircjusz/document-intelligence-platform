@@ -34,3 +34,4 @@ Nothing may depend on the local `az` default:
 ## Runbooks
 
 - [entra-id.md](entra-id.md): app registrations for the API and the panel, API auth settings, allowlist.
+- [stage-1-azure.md](stage-1-azure.md): the Stage 1 Azure environment in Terraform: bootstrap, deployment identity (OIDC), create, change, tear down, costs.

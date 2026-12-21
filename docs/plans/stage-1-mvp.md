@@ -156,6 +156,8 @@ Build in `src/DocumentIntelligence.Web/` (Vite, React, TypeScript, Tailwind), us
 - Outputs consumed by the deploy workflow.
 - `docs/deploy/stage-1-azure.md`: create, deploy, tear down, expected costs. [NFR-OPS-5]
 
+- Delivered: roots `infrastructure/terraform/entra-id` (deployment identity `docintel-github-deploy`, SQL admin group), `bootstrap` (state storage `stdocinteltf97584f`, `rg-docintel-dev`, deployment rights with a role-assignment condition) and `dev`; workflow `.github/workflows/infrastructure.yml` (validate on pull requests, plan on `main`, apply on a manual run in the `dev` environment); runbook [docs/deploy/stage-1-azure.md](../deploy/stage-1-azure.md). The free SQL database is created with `azapi` (azurerm has no free-offer arguments). Required reviewers on the `dev` environment need a paid GitHub plan for private repositories, so the manual run is the approval gate. Apps start with a placeholder image; task 14 deploys the GHCR images.
+
 **Done when:** `terraform apply` from a clean subscription produces a working environment, the container apps hold no Azure resource keys or connection strings (only the GHCR pull token as a secret), and `terraform destroy` removes it.
 
 ### 14. Deployment pipeline
