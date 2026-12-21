@@ -50,7 +50,7 @@ internal static class SecurityExtensions
             .WithOrigins([.. settings.CorsOrigins])
             .WithMethods("GET", "POST", "PUT", "PATCH", "DELETE")
             .WithHeaders("Authorization", "Content-Type", "Idempotency-Key")
-            .WithExposedHeaders("Location")
+            .WithExposedHeaders("Location", "Content-Disposition")
             .SetPreflightMaxAge(TimeSpan.FromMinutes(10))));
 
         return builder;

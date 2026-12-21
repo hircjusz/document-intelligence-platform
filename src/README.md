@@ -15,4 +15,4 @@ Production code. One folder per .NET project, named `DocumentIntelligence.<Part>
 | `DocumentIntelligence.Worker.Indexing` | Full-text and vector indexing | 3 |
 | `DocumentIntelligence.Functions` | Azure Functions (.NET isolated): Event Grid / Blob triggers | 2 |
 
-Projects are created when their stage starts, not ahead of time. The Stage 1 backend projects (`Domain`, `Application`, `Infrastructure`, `Api`, `Worker.Ocr`) exist as empty layers; `Web` arrives with task 10.
+Projects are created when their stage starts, not ahead of time. The Stage 1 backend projects (`Domain`, `Application`, `Infrastructure`, `Api`, `Worker.Ocr`) exist as empty layers; `Web` (task 10) is the React panel, see its README.

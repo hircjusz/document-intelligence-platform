@@ -127,6 +127,8 @@ Build in `src/DocumentIntelligence.Web/` (Vite, React, TypeScript, Tailwind), us
 
 **Done when:** the full flow works against the local stack in a browser, and an automated end-to-end test (Playwright) covers sign-in (test auth), upload, wait for Completed, search, open hit.
 
+- Delivered: `src/DocumentIntelligence.Web` ([README](../../src/DocumentIntelligence.Web/README.md), [ADR 0016](../adr/0016-web-panel-client-and-configuration.md)); lint, type check, Vitest and an OpenAPI drift check in `ci.yml`; the Playwright test against the Compose `app` profile in `local-stack.yml`.
+
 ### 11. Container images
 
 - Dockerfiles in `infrastructure/docker/` for `api` and `worker-ocr` (multi-stage, non-root, pinned base images). [NFR-SEC-6]

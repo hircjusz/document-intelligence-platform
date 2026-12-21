@@ -1,0 +1,241 @@
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { fakeFetch, FormDataRequest, invoice, workspace } from './test/fakeApi';
+import { renderApp } from './test/renderApp';
+
+describe('sign-in', () => {
+  it('shows the sign-in screen first and the documents after development sign-in', async () => {
+    const api = fakeFetch(workspace([invoice]));
+    renderApp(api.fetch, { signedIn: false });
+    expect(screen.getByRole('link', { name: 'Can’t sign in? Get help' })).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Continue as local developer' }));
+
+    expect(await screen.findByRole('button', { name: 'Faktura FV 118' })).toBeInTheDocument();
+  });
+
+  it('shows the access-denied state with the user ID when the API refuses the user', async () => {
+    const problem = { title: 'No access to this workspace', status: 403, userId: 'oid-42' };
+    const api = fakeFetch(
+      () =>
+        new Response(JSON.stringify(problem), {
+          status: 403,
+          headers: { 'content-type': 'application/problem+json' },
+        }),
+    );
+    renderApp(api.fetch);
+
+    expect(await screen.findByText(/doesn’t have access to this workspace/)).toBeInTheDocument();
+    expect(screen.getByText('oid-42')).toBeInTheDocument();
+  });
+
+  it('returns to the sign-in screen after sign-out', async () => {
+    renderApp(fakeFetch(workspace([invoice])).fetch);
+    await screen.findByRole('button', { name: 'Faktura FV 118' });
+
+    await userEvent.click(screen.getAllByRole('button', { name: 'Sign out' })[0]!);
+
+    expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument();
+    expect(screen.queryByText('Faktura FV 118')).not.toBeInTheDocument();
+  });
+});
+
+describe('documents', () => {
+  it('shows the empty state without documents', async () => {
+    renderApp(fakeFetch(workspace([])).fetch);
+    expect(await screen.findByRole('heading', { name: 'No documents yet' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Upload your first document' })).toBeInTheDocument();
+  });
+
+  it('sorts by name through the header and marks it with aria-sort', async () => {
+    const api = fakeFetch(workspace([invoice]));
+    renderApp(api.fetch);
+    await screen.findByRole('button', { name: 'Faktura FV 118' });
+
+    await userEvent.click(screen.getByRole('button', { name: /^Name/ }));
+
+    await waitFor(() =>
+      expect(screen.getByRole('columnheader', { name: /Name/ })).toHaveAttribute('aria-sort', 'ascending'),
+    );
+    const last = api.calls.filter((c) => c.path === '/api/documents').at(-1)!;
+    expect(last.search.get('sort')).toBe('title');
+    expect(last.search.get('direction')).toBe('asc');
+  });
+
+  it('filters by status', async () => {
+    const api = fakeFetch(workspace([invoice]));
+    renderApp(api.fetch);
+    await screen.findByRole('button', { name: 'Faktura FV 118' });
+
+    await userEvent.selectOptions(screen.getByLabelText('Status'), 'failed');
+
+    await waitFor(() => expect(api.calls.at(-1)!.search.get('status')).toBe('failed'));
+  });
+
+  it('opens details with the text and highlights the hit from search', async () => {
+    const api = fakeFetch(
+      workspace([invoice], (call) =>
+        call.path === '/api/documents/d-1/search'
+          ? { query: 'płatności', pages: [{ page: 1, matchCount: 1, matches: [{ start: 7, length: 9 }] }] }
+          : undefined,
+      ),
+    );
+    renderApp(api.fetch, { path: '/documents/d-1?hl=p%C5%82atno%C5%9Bci' });
+
+    const details = await screen.findByRole('complementary', { name: 'Document details' });
+    expect(await within(details).findByText('płatności', { selector: 'mark' })).toBeInTheDocument();
+    expect(within(details).getByText('Recognized as')).toBeInTheDocument();
+    expect(within(details).getByText('uploaded by you', { exact: false })).toBeInTheDocument();
+  });
+
+  it('deletes with Undo', async () => {
+    const api = fakeFetch(
+      workspace([invoice], (call) => {
+        if (call.method === 'DELETE') return new Response(null, { status: 204 });
+        if (call.path.endsWith('/restore')) return { id: 'd-1' };
+        return undefined;
+      }),
+    );
+    renderApp(api.fetch);
+    await userEvent.click(await screen.findByRole('button', { name: 'Actions for Faktura FV 118' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Delete' }));
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Undo' }));
+
+    await waitFor(() => expect(api.calls.some((c) => c.path === '/api/documents/d-1/restore')).toBe(true));
+    expect(api.calls.some((c) => c.method === 'DELETE' && c.path === '/api/documents/d-1')).toBe(true);
+  });
+});
+
+describe('upload', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('flags unsupported files, needs titles and reports skipped files', async () => {
+    vi.stubGlobal('Request', FormDataRequest);
+    const api = fakeFetch(
+      workspace([invoice], (call) =>
+        call.method === 'POST' && call.path === '/api/documents'
+          ? new Response(JSON.stringify({ documentId: 'd-2', status: 'Queued' }), {
+              status: 202,
+              headers: { 'content-type': 'application/json' },
+            })
+          : undefined,
+      ),
+    );
+    renderApp(api.fetch);
+    await userEvent.click(await screen.findByRole('button', { name: 'Upload' }));
+    const dialog = screen.getByRole('dialog');
+
+    // The browser's file picker would hide the .zip; a drop would not, so keep it.
+    await userEvent
+      .setup({ applyAccept: false })
+      .upload(within(dialog).getByLabelText('Choose files to upload'), [
+        new File(['%PDF-1.4'], 'faktura_2026-03.pdf', { type: 'application/pdf' }),
+        new File(['PK'], 'archive.zip', { type: 'application/zip' }),
+      ]);
+
+    expect(within(dialog).getByText(/not supported: use PDF, PNG, JPG or TIFF/)).toBeInTheDocument();
+    const title = within(dialog).getByLabelText('Title');
+    expect(title).toHaveValue('faktura 2026 03');
+    await userEvent.clear(title);
+    expect(within(dialog).getByRole('button', { name: 'Upload 1 file' })).toBeDisabled();
+    await userEvent.type(title, 'Faktura marzec');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Upload 1 file' }));
+
+    expect(await screen.findByText('1 file uploaded. Extracting text… 1 file was skipped.')).toBeInTheDocument();
+    const upload = api.calls.find((c) => c.method === 'POST' && c.path === '/api/documents')!;
+    expect(upload.request.headers.get('Idempotency-Key')).toBeTruthy();
+    const form = (upload.request as unknown as FormDataRequest).body as FormData;
+    expect(form.get('title')).toBe('Faktura marzec');
+  });
+});
+
+describe('search', () => {
+  it('searches on Enter, shows page and match counts, and Esc returns to the list', async () => {
+    const api = fakeFetch(
+      workspace([invoice], (call) =>
+        call.path === '/api/search'
+          ? {
+              query: call.search.get('q'),
+              total: 1,
+              page: 1,
+              pageSize: 25,
+              items: [
+                {
+                  documentId: 'd-1',
+                  title: 'Faktura FV 118',
+                  category: { id: 'c-inv', name: 'Invoices' },
+                  page: 3,
+                  matchCount: 2,
+                  snippet: {
+                    text: 'Termin płatności 14 dni',
+                    highlights: [{ start: 7, length: 9 }],
+                    truncatedStart: false,
+                    truncatedEnd: false,
+                  },
+                  pages: [{ page: 3, matchCount: 2 }],
+                },
+              ],
+              categoryCounts: [{ categoryId: 'c-inv', name: 'Invoices', count: 1 }],
+            }
+          : undefined,
+      ),
+    );
+    renderApp(api.fetch);
+    await screen.findByRole('button', { name: 'Faktura FV 118' });
+    const box = screen.getByLabelText('Search text in all documents');
+
+    await userEvent.click(box);
+    expect(screen.getByRole('heading', { name: 'Documents' })).toBeInTheDocument();
+    await userEvent.type(box, 'platnosci{Enter}');
+
+    expect(await screen.findByText('Invoices · page 3 · 2 matches')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Faktura FV 118' })).toHaveAttribute('href', '/documents/d-1?hl=platnosci');
+
+    await userEvent.type(box, '{Escape}');
+    expect(await screen.findByRole('heading', { name: 'Documents' })).toBeInTheDocument();
+    expect(box).toHaveValue('');
+  });
+
+  it('explains zero results', async () => {
+    const api = fakeFetch(
+      workspace([invoice], (call) =>
+        call.path === '/api/search'
+          ? { query: 'zzz', total: 0, page: 1, pageSize: 25, items: [], categoryCounts: [] }
+          : undefined,
+      ),
+    );
+    renderApp(api.fetch, { path: '/search?q=zzz' });
+    expect(await screen.findByText(/Try a shorter phrase or a single word/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Check document statuses' })).toBeInTheDocument();
+  });
+});
+
+describe('categories', () => {
+  it('shows a duplicate name error inline', async () => {
+    const problem = {
+      title: 'Invalid',
+      status: 400,
+      errors: { name: ['A category named "Invoices" already exists.'] },
+    };
+    const api = fakeFetch(
+      workspace([invoice], (call) =>
+        call.method === 'POST' && call.path === '/api/categories'
+          ? new Response(JSON.stringify(problem), {
+              status: 400,
+              headers: { 'content-type': 'application/problem+json' },
+            })
+          : undefined,
+      ),
+    );
+    renderApp(api.fetch, { path: '/categories' });
+    expect(await screen.findByText('faktura, NIP')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Remove Other' })).not.toBeInTheDocument();
+
+    await userEvent.type(screen.getByLabelText('Name'), 'invoices');
+    await userEvent.click(screen.getByRole('button', { name: 'Add category' }));
+
+    expect(await screen.findByText('A category named "Invoices" already exists.')).toBeInTheDocument();
+  });
+});
