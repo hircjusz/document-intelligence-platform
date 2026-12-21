@@ -41,6 +41,7 @@ SKUs and sizes are variables in `infrastructure/terraform/dev/variables.tf` with
 | `id-docintel-worker-ocr` | Azure Service Bus Data Receiver (also for the KEDA rule) | queue `document-processing` |
 | `docintel-github-deploy` | Contributor | `rg-docintel-dev` |
 | `docintel-github-deploy` | Role Based Access Control Administrator, with a condition: only the five data roles above, only for service principals | `rg-docintel-dev` |
+| `docintel-github-deploy` | custom role "docintel Static Web Apps operation status reader" (`Microsoft.Web/locations/*/read`: Terraform polls Static Web Apps operations at subscription scope) | subscription |
 | `docintel-github-deploy`, owner | Storage Blob Data Contributor | container `tfstate` |
 | `docintel-sql-admins` (owner, `docintel-github-deploy`) | Entra admin | SQL server |
 
@@ -103,7 +104,7 @@ The `dev` environment exists in the repository settings and accepts deployments 
 2. After the merge, a push to `main` runs `terraform plan` in the `dev` environment; the plan summary is on the run page.
 3. Apply: GitHub → Actions → **Infrastructure** → Run workflow on `main` with **apply** ticked. It plans again and applies exactly that plan.
 
-The owner can also run `terraform plan`/`apply` locally in `infrastructure/terraform/dev` after the account check above (the state is locked while a run holds it).
+A local plan without `TF_VAR_ghcr_pull_token` shows the registry and its secret being removed from both apps; set the variable (or leave applying to the workflow, which has the secret). The owner can also run `terraform plan`/`apply` locally in `infrastructure/terraform/dev` after the account check above (the state is locked while a run holds it).
 
 ## Panel on a custom domain
 
