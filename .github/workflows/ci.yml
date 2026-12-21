@@ -53,3 +53,61 @@ jobs:
           name: test-results
           path: TestResults/**/*.trx
           if-no-files-found: warn
+
+  web:
+    name: Web panel (React)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: src/DocumentIntelligence.Web
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js (version from .nvmrc)
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: src/DocumentIntelligence.Web/.nvmrc
+          cache: npm
+          cache-dependency-path: src/DocumentIntelligence.Web/package-lock.json
+
+      - name: Install
+        run: npm ci
+
+      - name: Check formatting
+        run: npm run format:check
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Type check
+        run: npm run typecheck
+
+      - name: Unit tests (Vitest)
+        run: npm test
+
+      - name: Build
+        run: npm run build
+
+      # The typed client is generated from the API's OpenAPI document: fail when the committed
+      # copy no longer matches what the API serves, or the client was not regenerated.
+      - name: Set up .NET (version from global.json)
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+
+      - name: Check the OpenAPI document and the generated client are up to date
+        run: |
+          dotnet build ../DocumentIntelligence.Api --configuration Release
+          ASPNETCORE_ENVIRONMENT=Development ASPNETCORE_URLS=http://localhost:5000 \
+            dotnet ../DocumentIntelligence.Api/bin/Release/net10.0/DocumentIntelligence.Api.dll > api.log 2>&1 &
+          for _ in $(seq 1 60); do curl -fsS -o /dev/null http://localhost:5000/openapi/v1.json && break; sleep 1; done
+          npm run api:fetch
+          npm run api:generate
+          if ! git diff --exit-code -- openapi/v1.json src/api/schema.d.ts; then
+            echo "::error::openapi/v1.json or src/api/schema.d.ts is out of date: run npm run api:fetch and npm run api:generate (see the README)."
+            exit 1
+          fi

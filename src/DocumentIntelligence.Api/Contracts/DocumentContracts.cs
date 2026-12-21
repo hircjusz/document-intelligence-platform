@@ -65,6 +65,9 @@ public sealed record PageMatchesResponse(int Page, int MatchCount, IReadOnlyList
 
 public sealed record DocumentSearchResponse(string Query, IReadOnlyList<PageMatchesResponse> Pages);
 
+/// <summary>Answer of POST /api/documents/{id}/reprocess: the document is queued again.</summary>
+public sealed record ProcessingAcceptedResponse(Guid DocumentId, string Status);
+
 /// <summary>PATCH body: a property that is absent or null is left unchanged.</summary>
 public sealed record UpdateDocumentRequest(string? Title, Guid? CategoryId, IReadOnlyList<string>? Tags);
 

@@ -1,0 +1,112 @@
+@import 'tailwindcss';
+
+/* Design tokens from the accepted panel mockup: paper look, one ink-green accent,
+   IBM Plex Sans for text and IBM Plex Mono for metadata and status stamps. */
+@theme {
+  /* Phone layout below ~760 px (MOB-1). */
+  --breakpoint-md: 47.5rem;
+
+  --font-sans: 'IBM Plex Sans', system-ui, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
+
+  --color-ink: #1c1b19;
+  --color-ink-2: #3f3b33;
+  --color-muted: #57534a;
+  --color-faint: #6b665b;
+  --color-paper: #f6f5f1;
+  --color-paper-2: #efede6;
+  --color-sheet: #fffefb;
+  --color-hover: #f3f1ea;
+  --color-line: #e2ded3;
+  --color-line-strong: #cfcabd;
+  --color-line-side: #d9d5ca;
+
+  --color-accent: #1f4d3a;
+  --color-accent-hover: #163a2b;
+  --color-accent-soft: #edf3ee;
+  --color-accent-line: #c5d9cb;
+
+  --color-busy: #8a5a00;
+  --color-busy-soft: #f1e4c8;
+
+  --color-danger: #a1261b;
+  --color-danger-strong: #991b1b;
+  --color-danger-text: #7f1d1d;
+  --color-danger-soft: #fef2f2;
+  --color-danger-line: #fecaca;
+
+  --color-highlight: #f6d55c;
+}
+
+@layer base {
+  body {
+    @apply bg-paper font-sans text-ink antialiased;
+  }
+  a {
+    @apply text-accent hover:text-accent-hover;
+  }
+  button {
+    cursor: pointer;
+  }
+  button:disabled {
+    cursor: not-allowed;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+  mark {
+    @apply rounded-[3px] bg-highlight px-0.5 text-ink;
+  }
+}
+
+@layer components {
+  .btn {
+    @apply inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-line-strong bg-white px-3.5 text-sm text-ink hover:bg-hover;
+  }
+  .btn-primary {
+    @apply inline-flex h-11 items-center justify-center gap-2 rounded-[10px] bg-accent px-[18px] text-[15px] font-semibold text-white hover:bg-accent-hover disabled:opacity-50 disabled:hover:bg-accent;
+  }
+  .btn-danger {
+    @apply inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-danger-line bg-white px-3.5 text-sm text-[#b91c1c] hover:bg-danger-soft;
+  }
+  .field {
+    @apply h-[42px] rounded-lg border border-line-strong bg-white px-3 text-[15px] text-ink;
+  }
+  .label {
+    @apply text-[13px] font-semibold text-ink-2;
+  }
+  .card {
+    @apply rounded-[14px] border border-line bg-white;
+  }
+  /* Extracted text as a sheet of paper with a second sheet peeking out below. */
+  .sheet {
+    @apply rounded border border-line bg-sheet p-4 font-mono text-[13px] leading-[1.7] whitespace-pre-line text-[#2a2823];
+    box-shadow:
+      0 1px 0 var(--color-line),
+      0 3px 0 -1px var(--color-sheet),
+      0 4px 0 -1px var(--color-line);
+  }
+}
+
+@keyframes busy-slide {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(250%);
+  }
+}
+
+.busy-bar {
+  animation: busy-slide 1.4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .busy-bar {
+    animation: none;
+    transform: none;
+    width: 100% !important;
+    opacity: 0.6;
+  }
+}

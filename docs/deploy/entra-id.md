@@ -73,6 +73,8 @@ With personal Microsoft accounts the `oid` in the token is not the object ID sho
 | scopes | `api_scope` output, `api://<api client id>/Documents.ReadWrite` |
 | `redirectUri` | `http://localhost:5173/` locally, the Static Web Apps URL in Azure |
 
+The panel takes these as build-time variables: `VITE_ENTRA_CLIENT_ID`, `VITE_ENTRA_AUTHORITY` (default `common`), `VITE_ENTRA_API_SCOPE`, plus `VITE_API_BASE_URL` for the API (see `src/DocumentIntelligence.Web/README.md`). The redirect URI is the page's own origin with a trailing slash.
+
 ## Local development without Entra ID
 
 In the `Development` environment with no `AzureAd:ClientId`, the API uses the Development scheme: every request is signed in as `local-developer` (change with `Authentication:Development:UserId`), which is always allowed. The Compose `app` profile runs the API container this way. To try real tokens locally, set `AzureAd:ClientId` and your user ID in `Access:AllowedUsers` in the API's user secrets.
