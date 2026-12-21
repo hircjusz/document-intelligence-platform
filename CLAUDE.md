@@ -214,6 +214,16 @@ Build every screen in `src/DocumentIntelligence.Web` from blocks: a page compose
 - Each block keeps its own accessibility (labels, roles, focus) and its phone layout.
 - Test behavior through the screen (`src/App.test.tsx`, `renderApp`); add a separate component test when a block has logic of its own or is reused.
 
+**Performance rules (`vercel-react-best-practices` skill)**
+
+Use the skill in `.claude/skills/` for React performance. The rules in this file win where they differ. The panel is a client-rendered Vite app, so:
+
+- Skip the Next.js and server rendering rules: `server-*`, `async-api-routes`, `rendering-hydration-*`, and any `next/*` import or `next.config` setting. For `bundle-dynamic-imports`, use `React.lazy` with `Suspense`.
+- Server data stays in TanStack Query. Do not add SWR (`client-swr-dedup`, `client-event-listeners`), and do not fetch into `useState` as the `rendering-usetransition-loading` example does; use the query's or mutation's pending state.
+- Do not add the packages its examples import (`swr`, `better-all`, `lru-cache`) just to follow a rule.
+- MSAL owns the tokens in `sessionStorage`: never read them through a cache of our own (`js-cache-storage`).
+- Add `memo`, `useMemo` and the `js-*` micro-optimizations only for a slowdown you have measured.
+
 Example: the target split of the documents screen (today most of it is still in `DocumentsPage.tsx`; extract a block when you change that part).
 
 ```
