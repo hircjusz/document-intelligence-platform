@@ -142,7 +142,7 @@ public sealed class EntraAuthenticationTests(EntraTestHost host) : IClassFixture
     }
 
     [Fact]
-    public async Task A_cross_origin_response_exposes_the_location_header_to_the_panel()
+    public async Task A_cross_origin_response_exposes_the_location_and_file_name_headers_to_the_panel()
     {
         using var client = host.CreateClient();
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", host.Token());
@@ -153,7 +153,9 @@ public sealed class EntraAuthenticationTests(EntraTestHost host) : IClassFixture
 
         Assert.Equal(HttpStatusCode.Accepted, response.StatusCode);
         Assert.Equal(EntraTestHost.PanelOrigin, Assert.Single(response.Headers.GetValues("Access-Control-Allow-Origin")));
-        Assert.Contains("Location", string.Join(',', response.Headers.GetValues("Access-Control-Expose-Headers")), StringComparison.OrdinalIgnoreCase);
+        var exposed = string.Join(',', response.Headers.GetValues("Access-Control-Expose-Headers"));
+        Assert.Contains("Location", exposed, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("Content-Disposition", exposed, StringComparison.OrdinalIgnoreCase);
     }
 
     private async Task<HttpResponseMessage> GetCategoriesAsync(string token)

@@ -17,6 +17,7 @@ on:
     tags: ["v*"]
     paths:
       - src/**
+      - "!src/DocumentIntelligence.Web/**"
       - infrastructure/docker/api/**
       - infrastructure/docker/worker-ocr/**
       - infrastructure/docker/migrations/**

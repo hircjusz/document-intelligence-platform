@@ -10,3 +10,5 @@
 docs/
 tests/
 node_modules/
+# The web panel is not part of any image (it goes to Static Web Apps).
+src/DocumentIntelligence.Web/

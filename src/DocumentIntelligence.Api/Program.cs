@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using DocumentIntelligence.Api;
 using DocumentIntelligence.Api.Documents;
 using DocumentIntelligence.Api.Endpoints;
@@ -14,6 +15,9 @@ builder.AddServiceDefaults("api");
 
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<ApiExceptionHandler>();
+// Numbers are JSON numbers only (the web default also reads them from strings), so the OpenAPI
+// document types them as integers and the panel's generated client gets plain numbers.
+builder.Services.ConfigureHttpJsonOptions(options => options.SerializerOptions.NumberHandling = JsonNumberHandling.Strict);
 builder.Services.AddOpenApi();
 
 // Entra ID bearer tokens (or the Development scheme locally), workspace allowlist and CORS for the panel.

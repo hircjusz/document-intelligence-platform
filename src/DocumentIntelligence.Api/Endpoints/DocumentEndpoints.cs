@@ -1,6 +1,7 @@
 using DocumentIntelligence.Api.Contracts;
 using DocumentIntelligence.Application.Common;
 using DocumentIntelligence.Application.Documents;
+using Microsoft.AspNetCore.Http.HttpResults;
 
 namespace DocumentIntelligence.Api.Endpoints;
 
@@ -35,7 +36,7 @@ internal static class DocumentEndpoints
         documents.MapPost("/{id:guid}/reprocess", async (Guid id, ReprocessDocument reprocess, CancellationToken ct) =>
         {
             await reprocess.ExecuteAsync(id, ct);
-            return TypedResults.Accepted($"/api/documents/{id}/status", new { documentId = id, status = "Queued" });
+            return TypedResults.Accepted($"/api/documents/{id}/status", new ProcessingAcceptedResponse(id, "Queued"));
         })
             .WithName("ReprocessDocument");
         documents.MapDelete("/{id:guid}", async (Guid id, DocumentCommands commands, CancellationToken ct) =>
@@ -61,7 +62,7 @@ internal static class DocumentEndpoints
         return app;
     }
 
-    private static async Task<IResult> ListAsync(
+    private static async Task<Ok<DocumentListResponse>> ListAsync(
         DocumentQueries queries,
         string? status,
         Guid? categoryId,
@@ -116,7 +117,7 @@ internal static class DocumentEndpoints
         return TypedResults.Ok((await queries.ListAsync(query, ct)).ToContract());
     }
 
-    private static async Task<IResult> UpdateAsync(
+    private static async Task<Ok<DocumentDetailsResponse>> UpdateAsync(
         Guid id,
         UpdateDocumentRequest request,
         DocumentCommands commands,
