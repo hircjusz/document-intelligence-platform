@@ -255,27 +255,29 @@ public sealed class EmbeddingIndexerTests(SqlServerDatabase database, ITestOutpu
     private async Task InsertRandomChunksAsync(long pageId, int count)
     {
         var random = new Random(0);
-        using var table = new DataTable();
-        table.Columns.Add("PageId", typeof(long));
-        table.Columns.Add("Number", typeof(int));
-        table.Columns.Add("Start", typeof(int));
-        table.Columns.Add("Length", typeof(int));
-        table.Columns.Add("Embedding", typeof(SqlVector<float>));
+        using var schema = new DataTable();
+        schema.Columns.Add("PageId", typeof(long));
+        schema.Columns.Add("Number", typeof(int));
+        schema.Columns.Add("Start", typeof(int));
+        schema.Columns.Add("Length", typeof(int));
+        schema.Columns.Add("Embedding", typeof(SqlVector<float>));
 
         using var copy = new SqlBulkCopy(database.ConnectionString) { DestinationTableName = "DocumentChunks", BulkCopyTimeout = 120 };
-        foreach (DataColumn column in table.Columns)
+        foreach (DataColumn column in schema.Columns)
         {
             copy.ColumnMappings.Add(column.ColumnName, column.ColumnName);
         }
 
-        for (var number = 1; number <= count; number++)
+        foreach (var numbers in Enumerable.Range(1, count).Chunk(5000))
         {
-            table.Rows.Add(pageId, number, 0, 1, new SqlVector<float>(RandomVector(random)));
-            if (table.Rows.Count == 5000 || number == count)
+            // A new table each time: DataTable.Clear does not work with a SqlVector column.
+            using var rows = schema.Clone();
+            foreach (var number in numbers)
             {
-                await copy.WriteToServerAsync(table, Cancellation);
-                table.Clear();
+                rows.Rows.Add(pageId, number, 0, 1, new SqlVector<float>(RandomVector(random)));
             }
+
+            await copy.WriteToServerAsync(rows, Cancellation);
         }
     }
 
