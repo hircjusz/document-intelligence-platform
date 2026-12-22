@@ -28,6 +28,8 @@ locals {
     Messaging__ServiceBus__QueueName               = local.queue_name
     Sql__Server                                    = azurerm_mssql_server.this.fully_qualified_domain_name
     Sql__Database                                  = local.database_name
+    Embeddings__Endpoint                           = azurerm_cognitive_account.openai.endpoint
+    Embeddings__Model                              = azurerm_cognitive_deployment.embeddings.name
     APPLICATIONINSIGHTS_CONNECTION_STRING          = azurerm_application_insights.this.connection_string
   }
 
@@ -39,6 +41,7 @@ locals {
       Storage__Blob__ManagedIdentityClientId         = identity.client_id
       Messaging__ServiceBus__ManagedIdentityClientId = identity.client_id
       Sql__ManagedIdentityClientId                   = identity.client_id
+      Embeddings__ManagedIdentityClientId            = identity.client_id
       AzureMonitor__ManagedIdentityClientId          = identity.client_id
     }
   }

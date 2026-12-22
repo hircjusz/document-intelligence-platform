@@ -22,6 +22,7 @@ locals {
     "69a216fc-b8fb-44d8-bc22-1f3c2cd27a39", # Azure Service Bus Data Sender
     "4f6d3b9b-027b-4f4c-9142-0e5a2a2247e0", # Azure Service Bus Data Receiver
     "3913510d-42f4-4e42-8a64-420c390055eb", # Monitoring Metrics Publisher
+    "5e0bd9bd-7b93-4f28-af87-19fc36ad61bd", # Cognitive Services OpenAI User
   ]
   grantable_roles = join(", ", local.grantable_role_ids)
 }
@@ -93,6 +94,15 @@ resource "azurerm_role_assignment" "deploy_contributor" {
   role_definition_name = "Contributor"
   principal_id         = data.azuread_service_principal.github_deploy.object_id
   principal_type       = "ServicePrincipal"
+}
+
+# The owner calls the models from the local machine with the `az login` session (quality check of
+# docs/plans/rag.md); Owner alone gives no data access. Not grantable in ../dev: the condition
+# below allows service principals only.
+resource "azurerm_role_assignment" "owner_openai" {
+  scope                = azurerm_resource_group.environment.id
+  role_definition_name = "Cognitive Services OpenAI User"
+  principal_id         = data.azuread_client_config.current.object_id
 }
 
 # Terraform grants the app identities their data roles (ADR 0012). The condition limits the

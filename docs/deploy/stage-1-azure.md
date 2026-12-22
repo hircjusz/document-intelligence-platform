@@ -22,6 +22,7 @@ Resources of `rg-docintel-dev` (region Poland Central unless noted):
 | Service Bus namespace | `sb-docintel-dev-97584f` | Basic, SAS (local auth) disabled; queue `document-processing` (lock 5 min, max delivery 5, TTL 14 days, dead-lettering on expiry) |
 | SQL logical server | `sql-docintel-dev-97584f` | Entra-only authentication, admin `docintel-sql-admins`; firewall: Azure services only |
 | SQL database | `DocumentIntelligence` | free offer (GP_S_Gen5_2, 32 GB), `AutoPause` when the monthly allowance runs out |
+| Azure OpenAI account | `oai-docintel-dev-97584f` | S0 (pay per token), key access disabled; deployment `text-embedding-3-small`, `DataZoneStandard` (EU), 100K tokens per minute ([ADR 0017](../adr/0017-azure-openai-embeddings-in-azure-sql.md)) |
 | Managed identities | `id-docintel-api`, `id-docintel-worker-ocr` | user-assigned, roles below |
 | Container Apps environment | `cae-docintel-dev` | built-in Consumption workload profile only (per-second billing, scale to zero), logs to Log Analytics |
 | Container app | `ca-docintel-api` | external ingress on 8080, 0.5 vCPU / 1 GiB, 0–2 replicas |
@@ -39,8 +40,10 @@ SKUs and sizes are variables in `infrastructure/terraform/dev/variables.tf` with
 | `id-docintel-api`, `id-docintel-worker-ocr` | Monitoring Metrics Publisher | Application Insights |
 | `id-docintel-worker-ocr` | Storage Blob Data Reader | container `documents` |
 | `id-docintel-worker-ocr` | Azure Service Bus Data Receiver (also for the KEDA rule) | queue `document-processing` |
+| `id-docintel-api`, `id-docintel-worker-ocr` | Cognitive Services OpenAI User | Azure OpenAI account |
+| owner | Cognitive Services OpenAI User (local quality checks) | `rg-docintel-dev` |
 | `docintel-github-deploy` | Contributor | `rg-docintel-dev` |
-| `docintel-github-deploy` | Role Based Access Control Administrator, with a condition: only the five data roles above, only for service principals | `rg-docintel-dev` |
+| `docintel-github-deploy` | Role Based Access Control Administrator, with a condition: only the app data roles above, only for service principals | `rg-docintel-dev` |
 | `docintel-github-deploy` | custom role "docintel Static Web Apps operation status reader" (`Microsoft.Web/locations/*/read`: Terraform polls Static Web Apps operations at subscription scope) | subscription |
 | `docintel-github-deploy`, owner | Storage Blob Data Contributor | container `tfstate` |
 | `docintel-sql-admins` (owner, `docintel-github-deploy`) | Entra admin | SQL server |
@@ -49,13 +52,13 @@ Database users for the two app identities (`db_datareader`, `db_datawriter`) are
 
 ### Container app configuration
 
-The apps get endpoints and their identity's client ID as plain environment variables, never keys or connection strings: `Storage__Blob__ServiceUri`, `Messaging__ServiceBus__FullyQualifiedNamespace`, `Sql__Server`, `Sql__Database`, the matching `*__ManagedIdentityClientId`, `APPLICATIONINSIGHTS_CONNECTION_STRING` with `AzureMonitor__ManagedIdentityClientId`; the API also `AzureAd__ClientId`, `Access__AllowedUsers` and `Cors__AllowedOrigins__0` (the Static Web App origin). The only secret is the GHCR pull token (`ghcr-pull-token`, ADR 0009), and only when `TF_VAR_ghcr_pull_token` is set.
+The apps get endpoints and their identity's client ID as plain environment variables, never keys or connection strings: `Storage__Blob__ServiceUri`, `Messaging__ServiceBus__FullyQualifiedNamespace`, `Sql__Server`, `Sql__Database`, `Embeddings__Endpoint`, `Embeddings__Model`, the matching `*__ManagedIdentityClientId`, `APPLICATIONINSIGHTS_CONNECTION_STRING` with `AzureMonitor__ManagedIdentityClientId`; the API also `AzureAd__ClientId`, `Access__AllowedUsers` and `Cors__AllowedOrigins__0` (the Static Web App origin). The only secret is the GHCR pull token (`ghcr-pull-token`, ADR 0009), and only when `TF_VAR_ghcr_pull_token` is set.
 
 Terraform creates each app with a placeholder image (`mcr.microsoft.com/dotnet/samples:aspnetapp`) and then ignores the image: the **Deploy** workflow rolls out `ghcr.io/hircjusz/document-intelligence-*:sha-<commit>`. Both apps have HTTP probes on port 8080: liveness `/health/live`, readiness `/health/ready` (every 30 s, up to 10 failures, so a replica waits for a paused free database to resume).
 
 ## Create from a clean subscription
 
-Prerequisites: Azure CLI, Terraform ≥ 1.9, `gh`. Resource providers `Microsoft.App`, `Microsoft.OperationalInsights`, `Microsoft.Insights`, `Microsoft.ManagedIdentity`, `Microsoft.ServiceBus`, `Microsoft.Sql`, `Microsoft.Storage` and `Microsoft.Web` registered (`az provider register --namespace <name>`); the deployment identity cannot register them.
+Prerequisites: Azure CLI, Terraform ≥ 1.9, `gh`. Resource providers `Microsoft.App`, `Microsoft.CognitiveServices`, `Microsoft.OperationalInsights`, `Microsoft.Insights`, `Microsoft.ManagedIdentity`, `Microsoft.ServiceBus`, `Microsoft.Sql`, `Microsoft.Storage` and `Microsoft.Web` registered (`az provider register --namespace <name>`); the deployment identity cannot register them.
 
 ```bash
 # 0. the right account and subscription, every time (never the Legisratios tenants)
@@ -104,6 +107,8 @@ The `dev` environment exists in the repository settings and accepts deployments 
 2. After the merge, a push to `main` runs `terraform plan` in the `dev` environment; the plan summary is on the run page.
 3. Apply: GitHub → Actions → **Infrastructure** → Run workflow on `main` with **apply** ticked. It plans again and applies exactly that plan.
 
+When the environment needs a role that the deployment identity may not grant yet, add its ID to `grantable_role_ids` in `bootstrap` and apply that root from the owner's machine first (`terraform apply` in `infrastructure/terraform/bootstrap`, after the account check above); otherwise the apply fails with an authorization error on the role assignment.
+
 A local plan without `TF_VAR_ghcr_pull_token` shows the registry and its secret being removed from both apps; set the variable (or leave applying to the workflow, which has the secret). The owner can also run `terraform plan`/`apply` locally in `infrastructure/terraform/dev` after the account check above (the state is locked while a run holds it).
 
 ## Panel on a custom domain
@@ -143,7 +148,7 @@ cd ../bootstrap && terraform destroy      # state account and rg-docintel-dev (d
 cd ../entra-id && terraform destroy -var "tenant_id=<tenant>"   # client IDs change if recreated
 ```
 
-`terraform destroy` in `dev` leaves `rg-docintel-dev` (bootstrap owns it) and the state account, so the environment can be recreated with one apply. The free SQL database counts against the subscription's 10 free databases only while it exists. Soft-deleted blobs in the documents account disappear with the account.
+`terraform destroy` in `dev` leaves `rg-docintel-dev` (bootstrap owns it) and the state account, so the environment can be recreated with one apply. The free SQL database counts against the subscription's 10 free databases only while it exists. A deleted Azure OpenAI account stays recoverable for 48 hours and blocks its name; to recreate the environment sooner, purge it as the owner (`az cognitiveservices account purge`). Soft-deleted blobs in the documents account disappear with the account.
 
 ## Expected cost (checked 2026-12-21)
 
@@ -155,6 +160,7 @@ cd ../entra-id && terraform destroy -var "tenant_id=<tenant>"   # client IDs cha
 | Service Bus Basic | ~0.05 USD per million operations; KEDA polls the queue, so a few cents |
 | Storage (LRS, Hot) | cents for a few GB |
 | Log Analytics / Application Insights | 0 within 5 GB/month free ingestion; capped at 0.5 GB/day |
+| Azure OpenAI (checked 2026-12-22) | 0; about 0.022 USD per 1M tokens embedded |
 | Managed identities, role assignments, Entra objects | 0 |
 
 Prices change; check the Azure pricing pages before a long-running deployment.

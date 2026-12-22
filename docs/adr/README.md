@@ -22,3 +22,4 @@ Status values: Proposed, Accepted, Superseded by NNNN, Deprecated.
 | [0014](0014-opentelemetry-distro-and-health-probes.md) | Microsoft OpenTelemetry Distro for Application Insights, and health probes | Accepted |
 | [0015](0015-api-authentication-modes-and-allowlist.md) | API authentication: Entra ID in Azure, a Development scheme locally, allowlist in configuration | Accepted |
 | [0016](0016-web-panel-client-and-configuration.md) | Web panel: generated API client, build-time configuration and a development sign-in mode | Accepted |
+| [0017](0017-azure-openai-embeddings-in-azure-sql.md) | Azure OpenAI embeddings, stored in Azure SQL and searched exactly | Accepted |

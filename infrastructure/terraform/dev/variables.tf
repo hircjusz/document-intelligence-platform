@@ -124,6 +124,36 @@ variable "log_analytics_daily_quota_gb" {
   default     = 0.5
 }
 
+variable "openai_sku" {
+  description = "Azure OpenAI account tier (S0 is the pay-per-token tier)."
+  type        = string
+  default     = "S0"
+}
+
+variable "embedding_model" {
+  description = "Embedding model and deployment name (ADR 0017). Changing it means embedding every page again."
+  type        = string
+  default     = "text-embedding-3-small"
+}
+
+variable "embedding_model_version" {
+  description = "Version of the embedding model."
+  type        = string
+  default     = "1"
+}
+
+variable "embedding_deployment_type" {
+  description = "DataZoneStandard processes text only in the EU; GlobalStandard may process it anywhere (ADR 0017)."
+  type        = string
+  default     = "DataZoneStandard"
+}
+
+variable "embedding_capacity" {
+  description = "Rate limit in thousands of tokens per minute; also bounds what a runaway loop can cost."
+  type        = number
+  default     = 100
+}
+
 variable "api_cpu" {
   description = "vCPU of an API replica."
   type        = number

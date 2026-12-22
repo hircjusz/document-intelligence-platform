@@ -1,6 +1,6 @@
 # RAG plan: semantic search, then answers with sources
 
-**Status:** proposed, waiting for the owner's approval (2026-12-22).
+**Status:** approved by the owner on 2026-12-22.
 
 **Goal:** find documents by meaning (SRCH-8), then ask a question and get an answer that cites the pages it came from. This is the search half of [Stage 3](roadmap.md), done before Stage 2; it needs nothing from Stage 2.
 
@@ -141,7 +141,7 @@ Chat history, streaming answers, field extraction and AI classification, Cosmos 
 
 | Step | Status |
 |---|---|
-| 1. Azure OpenAI resource | not started |
+| 1. Azure OpenAI resource | in progress |
 | 2. Embedding adapter and quality check | not started |
 | 3. Store embeddings | not started |
 | 4. Search API | not started |

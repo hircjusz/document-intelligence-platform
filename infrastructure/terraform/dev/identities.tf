@@ -49,6 +49,17 @@ locals {
       role      = "Monitoring Metrics Publisher"
       principal = azurerm_user_assigned_identity.worker_ocr.principal_id
     }
+    # Embeddings (ADR 0017): the API embeds search queries, the worker embeds pages.
+    api_openai = {
+      scope     = azurerm_cognitive_account.openai.id
+      role      = "Cognitive Services OpenAI User"
+      principal = azurerm_user_assigned_identity.api.principal_id
+    }
+    worker_ocr_openai = {
+      scope     = azurerm_cognitive_account.openai.id
+      role      = "Cognitive Services OpenAI User"
+      principal = azurerm_user_assigned_identity.worker_ocr.principal_id
+    }
   }
 }
 
