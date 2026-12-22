@@ -238,6 +238,98 @@ describe('search', () => {
   });
 });
 
+describe('search by meaning', () => {
+  const answers = (searchByMeaning: boolean, search?: () => Response) =>
+    fakeFetch(
+      workspace([invoice], (call) => {
+        if (call.path === '/api/features') return { searchByMeaning };
+        if (call.path !== '/api/search') return undefined;
+        if (search) return search();
+        return {
+          query: call.search.get('q'),
+          total: 1,
+          page: 1,
+          pageSize: 20,
+          items: [
+            {
+              documentId: 'd-1',
+              title: 'Faktura FV 118',
+              category: { id: 'c-inv', name: 'Invoices' },
+              page: 2,
+              matchCount: 0,
+              snippet: { text: 'Najemca płaci czynsz', highlights: [], truncatedStart: true, truncatedEnd: true },
+              pages: [{ page: 2, matchCount: 0 }],
+            },
+          ],
+          categoryCounts: [{ categoryId: 'c-inv', name: 'Invoices', count: 1 }],
+        };
+      }),
+    );
+  const searches = (api: ReturnType<typeof fakeFetch>) => api.calls.filter((c) => c.path === '/api/search');
+
+  it('switches modes in the URL, searches on Enter only and opens the result at its page', async () => {
+    const api = answers(true);
+    renderApp(api.fetch, { path: '/search?q=czynsz' });
+
+    await userEvent.click(await screen.findByRole('button', { name: 'By meaning' }));
+
+    expect(await screen.findByText('Closest documents for “czynsz”')).toBeInTheDocument();
+    expect(window.location.search).toBe('?q=czynsz&mode=meaning');
+    expect(screen.getByText('Invoices · page 2')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Faktura FV 118' })).toHaveAttribute('href', '/documents/d-1?at=2');
+
+    const before = searches(api).length;
+    const box = screen.getByLabelText('Search text in all documents');
+    await userEvent.type(box, ' za lokal');
+    await new Promise((resolve) => setTimeout(resolve, 400)); // longer than the typing pause
+    expect(searches(api)).toHaveLength(before);
+    await userEvent.type(box, '{Enter}');
+    expect(await screen.findByText('Closest documents for “czynsz za lokal”')).toBeInTheDocument();
+    expect(searches(api).at(-1)!.search.get('mode')).toBe('meaning');
+  });
+
+  it('hides the switch when the feature is off', async () => {
+    const api = answers(false);
+    renderApp(api.fetch, { path: '/search?q=czynsz' });
+
+    expect(await screen.findByText('1 result for “czynsz”')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'By meaning' })).not.toBeInTheDocument();
+  });
+
+  it('offers exact words when search by meaning does not answer', async () => {
+    const api = answers(
+      true,
+      () => new Response('{"status":503}', { status: 503, headers: { 'content-type': 'application/problem+json' } }),
+    );
+    renderApp(api.fetch, { path: '/search?q=czynsz&mode=meaning' });
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('switch to exact words');
+    expect(screen.getByRole('button', { name: 'Exact words' })).toBeInTheDocument();
+  });
+
+  it('scrolls to the page of the result', async () => {
+    const scrolledTo: string[] = [];
+    vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(function (this: Element) {
+      scrolledTo.push(this.textContent ?? '');
+    });
+    const api = fakeFetch(
+      workspace([invoice], (call) =>
+        call.path.endsWith('/text')
+          ? [
+              { page: 1, text: 'Pierwsza' },
+              { page: 2, text: 'Druga' },
+            ]
+          : undefined,
+      ),
+    );
+    renderApp(api.fetch, { path: '/documents/d-1?at=2' });
+
+    await screen.findByText('Druga');
+    expect(scrolledTo).toEqual(['page 2Druga']);
+    vi.restoreAllMocks();
+  });
+});
+
 describe('categories', () => {
   it('shows a duplicate name error inline', async () => {
     const problem = {

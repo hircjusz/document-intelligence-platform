@@ -6,7 +6,8 @@ const DEBOUNCE_MS = 300;
 
 /**
  * Global search box (SRCH-1). Typing (debounced) or Enter opens the results; focus alone changes
- * nothing. "×" and Esc clear the search and go back to where the user was. "/" focuses it.
+ * nothing. Search by meaning runs on Enter only, because each search is a paid call. "×" and Esc
+ * clear the search and go back to where the user was. "/" focuses it.
  */
 export function SearchBar() {
   const navigate = useNavigate();
@@ -14,6 +15,7 @@ export function SearchBar() {
   const [params] = useSearchParams();
   const onSearch = location.pathname === '/search';
   const urlQuery = onSearch ? (params.get('q') ?? '') : '';
+  const onEnterOnly = onSearch && params.get('mode') === 'meaning';
   const [text, setText] = useState(urlQuery);
   const input = useRef<HTMLInputElement>(null);
   const returnTo = useRef('/');
@@ -59,14 +61,14 @@ export function SearchBar() {
 
   useEffect(() => {
     const q = text.trim();
-    if (!q || q === urlQuery.trim()) {
+    if (onEnterOnly || !q || q === urlQuery.trim()) {
       return;
     }
     const timer = window.setTimeout(() => go(text), DEBOUNCE_MS);
     return () => window.clearTimeout(timer);
     // go depends on the URL, which the effect must not chase while the user types
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [text]);
+  }, [text, onEnterOnly]);
 
   function clear() {
     setText('');
