@@ -330,6 +330,89 @@ describe('search by meaning', () => {
   });
 });
 
+describe('ask', () => {
+  const found = {
+    question: 'Ile wynosi kaucja?',
+    answer: 'Kaucja wynosi 4000 zł.',
+    sources: [
+      {
+        documentId: 'd-1',
+        title: 'Umowa najmu',
+        page: 2,
+        excerpt: { text: 'Kaucja: 4000 zł', highlights: [], truncatedStart: false, truncatedEnd: true },
+      },
+    ],
+  };
+  const answers = (reply: () => unknown, questions = true) =>
+    fakeFetch(
+      workspace([invoice], (call) => {
+        if (call.path === '/api/features') return { searchByMeaning: true, questions };
+        return call.path === '/api/questions' ? reply() : undefined;
+      }),
+    );
+  const asked = (api: ReturnType<typeof fakeFetch>) => api.calls.filter((c) => c.path === '/api/questions');
+  const problem = (status: number, detail: string) =>
+    new Response(JSON.stringify({ status, detail }), {
+      status,
+      headers: { 'content-type': 'application/problem+json' },
+    });
+
+  it('answers on Enter, links the source page and keeps the answer when coming back', async () => {
+    const api = answers(() => found);
+    renderApp(api.fetch);
+
+    await userEvent.click((await screen.findAllByRole('link', { name: 'Ask' }))[0]!);
+    const box = screen.getByLabelText('Your question');
+    await userEvent.type(box, 'Ile wynosi kaucja?');
+    expect(asked(api)).toHaveLength(0);
+    await userEvent.type(box, '{Enter}');
+
+    expect(await screen.findByText('Kaucja wynosi 4000 zł.')).toBeInTheDocument();
+    expect(await asked(api)[0]!.request.json()).toEqual({ question: 'Ile wynosi kaucja?', categoryId: null });
+    const source = screen.getByRole('link', { name: 'Umowa najmu' });
+    expect(source).toHaveAttribute('href', '/documents/d-1?at=2');
+
+    await userEvent.click(source);
+    await waitFor(() => expect(window.location.pathname).toBe('/documents/d-1'));
+    window.history.back();
+    expect(await screen.findByText('Kaucja wynosi 4000 zł.')).toBeInTheDocument();
+    expect(asked(api)).toHaveLength(1);
+  });
+
+  it('says when the documents hold no answer', async () => {
+    const api = answers(() => ({ question: 'x', answer: null, sources: [] }));
+    renderApp(api.fetch, { path: '/ask?q=x' });
+
+    expect(await screen.findByText('Not found in your documents.')).toBeInTheDocument();
+    expect(screen.queryByText('Sources')).not.toBeInTheDocument();
+  });
+
+  it('explains the question limit and other failures, and asks again on request', async () => {
+    let reply: unknown = problem(429, 'You can ask 60 questions an hour. Try again later.');
+    const api = answers(() => reply);
+    renderApp(api.fetch, { path: '/ask?q=x' });
+    expect(await screen.findByRole('alert')).toHaveTextContent('60 questions an hour');
+
+    reply = problem(503, 'internal detail');
+    await userEvent.click(screen.getByRole('button', { name: 'Ask' }));
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('could not be answered right now'));
+
+    reply = found;
+    await userEvent.click(screen.getByRole('button', { name: 'Ask' }));
+    expect(await screen.findByText('Kaucja wynosi 4000 zł.')).toBeInTheDocument();
+    expect(asked(api)).toHaveLength(3);
+  });
+
+  it('is hidden and asks nothing when the feature is off', async () => {
+    const api = answers(() => found, false);
+    renderApp(api.fetch, { path: '/ask?q=x' });
+
+    expect(await screen.findByText('Questions are not switched on in this installation.')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Ask' })).not.toBeInTheDocument();
+    expect(asked(api)).toHaveLength(0);
+  });
+});
+
 describe('categories', () => {
   it('shows a duplicate name error inline', async () => {
     const problem = {

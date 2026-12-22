@@ -9,6 +9,7 @@ import { Shell } from './components/Shell';
 import { ToastProvider } from './components/Toasts';
 import { UploadDialog } from './components/UploadDialog';
 import { UploadContext, type UploadRequest } from './components/upload';
+import { AskPage } from './pages/AskPage';
 import { CategoriesPage } from './pages/CategoriesPage';
 import { DocumentPage } from './pages/DocumentPage';
 import { DocumentsPage } from './pages/DocumentsPage';
@@ -97,6 +98,7 @@ function Workspace() {
           <Route path="/" element={<DocumentsPage />} />
           <Route path="/documents/:id" element={<DocumentPage />} />
           <Route path="/search" element={<SearchPage />} />
+          <Route path="/ask" element={<AskPage />} />
           <Route path="/categories" element={<CategoriesPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

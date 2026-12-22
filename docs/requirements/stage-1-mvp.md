@@ -94,7 +94,7 @@
 | SRCH-5 | Must | Category filter chips narrow the results. | Results respect the selected category. |
 | SRCH-6 | Must | Zero results: suggest a shorter phrase, explain that processing or failed documents are not searchable yet, link to document statuses. (F6) | As described. |
 | SRCH-7 | Must | **Stage acceptance:** a newly uploaded PDF's phrase is findable within 60 s of the document reaching Completed. | End-to-end test on the deployed stack. |
-| SRCH-8 | Later (Stage 3) | Semantic and vector search, question answering with cited pages. | Not in Stage 1; search by meaning is in the API (`mode=meaning`), see `docs/plans/rag.md`. |
+| SRCH-8 | Later (Stage 3) | Semantic and vector search, question answering with cited pages. | Not in Stage 1; search by meaning and questions with cited pages are in the API and the panel, see `docs/plans/rag.md`. |
 
 ## 9. Categories (Categories screen)
 
