@@ -147,9 +147,9 @@ Chat history, streaming answers, field extraction and AI classification, Cosmos 
 | 2. Embedding adapter and quality check | done; right passage in the top 5 for 29 of 30 questions, first for 26 (2026-12-22) |
 | 3. Store embeddings | done; exact search over 30,000 vectors takes 54–100 ms on a GitHub runner (2026-12-22) |
 | 4. Search API | done (2026-12-22) |
-| 5. Search in the panel | done; a real question on the deployed stack is still to be tried (2026-12-22) |
-| 6. Questions API | done; the answer quality check needs the chat model in Azure (2026-12-22) |
-| 7. Ask in the panel and acceptance | panel in review; acceptance needs the deployment |
+| 5. Search in the panel | done and deployed; a real question is still to be tried (2026-12-22) |
+| 6. Questions API | done; quality check: 24 to 25 of 30 answered from the right page depending on the run, none invented; 3 of the rest have no answer in the passage (2026-12-22) |
+| 7. Ask in the panel and acceptance | deployed (2026-12-22); the owner still has to try it |
 
 [vectors]: https://learn.microsoft.com/sql/sql-server/ai/vectors?view=sql-server-ver17#vector-search
 [vector-index]: https://learn.microsoft.com/sql/t-sql/statements/create-vector-index-transact-sql?view=sql-server-ver17

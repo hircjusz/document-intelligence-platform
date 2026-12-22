@@ -1,5 +1,6 @@
 #pragma warning disable OPENAI001 // The factory for test responses is marked experimental.
 using System.Text.Json;
+using DocumentIntelligence.Application.Common;
 using DocumentIntelligence.Application.Questions;
 using DocumentIntelligence.Application.Search;
 using DocumentIntelligence.Infrastructure;
@@ -51,6 +52,10 @@ public sealed class OpenAiAnswerWriterTests
     [Fact]
     public void A_cut_off_answer_is_an_error() =>
         Assert.Throws<InvalidOperationException>(() => OpenAiAnswerWriter.Read(Completion("{\"found\":tr", ChatFinishReason.Length)));
+
+    [Fact]
+    public void A_filtered_answer_is_reported_as_blocked() =>
+        Assert.Throws<RequestValidationException>(() => OpenAiAnswerWriter.Read(Completion("", ChatFinishReason.ContentFilter)));
 
     [Theory]
     [InlineData("https://oai-docintel-dev.openai.azure.com/", "chat-model", true)]

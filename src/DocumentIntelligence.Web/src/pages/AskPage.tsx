@@ -4,6 +4,11 @@ import { useAnswer, useFeatures } from '../api/queries';
 import { AnswerView } from '../components/questions/AnswerView';
 import { QuestionForm } from '../components/questions/QuestionForm';
 
+function messageOf(error: Error): string {
+  const known = error instanceof ApiError && (error.status === 429 ? error.message : error.fieldErrors().question);
+  return known || 'The question could not be answered right now. Try again later.';
+}
+
 /** Questions about the documents (SRCH-8). The question is in the URL, so Back from a source shows the answer again. */
 export function AskPage() {
   const [params, setParams] = useSearchParams();
@@ -35,9 +40,7 @@ export function AskPage() {
           </span>
           {answer.isError && !answer.isFetching && (
             <div role="alert" className="card p-4 text-sm text-danger-text">
-              {answer.error instanceof ApiError && answer.error.status === 429
-                ? answer.error.message
-                : 'The question could not be answered right now. Try again later.'}
+              {messageOf(answer.error)}
             </div>
           )}
           {answer.data && !answer.isFetching && !answer.isError && <AnswerView answer={answer.data} />}

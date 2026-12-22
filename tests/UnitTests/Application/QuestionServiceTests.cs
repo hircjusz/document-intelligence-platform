@@ -106,6 +106,15 @@ public sealed class QuestionServiceTests
         Assert.DoesNotContain("secret-engine", error.Message, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task A_blocked_question_is_not_reported_as_an_outage()
+    {
+        _passages.ByMeaning = [Whole(Page(1, "Kaucja"))];
+        _writer.Error = RequestValidationException.For("question", "Blocked.");
+
+        await Assert.ThrowsAsync<RequestValidationException>(() => Service().AskAsync("Jaka kaucja?", null, Cancellation));
+    }
+
     [Theory]
     [InlineData(null)]
     [InlineData(" ?! ")]
