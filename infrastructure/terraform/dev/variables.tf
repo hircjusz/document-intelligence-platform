@@ -154,6 +154,30 @@ variable "embedding_capacity" {
   default     = 100
 }
 
+variable "answer_model" {
+  description = "Chat model that answers questions, and its deployment name (ADR 0018)."
+  type        = string
+  default     = "gpt-6-luna"
+}
+
+variable "answer_model_version" {
+  description = "Version of the chat model."
+  type        = string
+  default     = "2026-09-22"
+}
+
+variable "answer_deployment_type" {
+  description = "DataZoneStandard processes text only in the EU; GlobalStandard may process it anywhere (ADR 0018)."
+  type        = string
+  default     = "DataZoneStandard"
+}
+
+variable "answer_capacity" {
+  description = "Rate limit in thousands of tokens per minute; also bounds what a runaway loop can cost."
+  type        = number
+  default     = 30
+}
+
 variable "api_cpu" {
   description = "vCPU of an API replica."
   type        = number

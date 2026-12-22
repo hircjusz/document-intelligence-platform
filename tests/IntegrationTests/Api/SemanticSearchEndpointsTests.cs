@@ -1,14 +1,10 @@
 using System.Net;
 using System.Net.Http.Json;
 using DocumentIntelligence.Api.Contracts;
-using DocumentIntelligence.Application.Search;
 using DocumentIntelligence.Domain.Documents;
-using DocumentIntelligence.Infrastructure.Embeddings;
 using DocumentIntelligence.IntegrationTests.Persistence;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.Data.SqlTypes;
-using Microsoft.EntityFrameworkCore;
 
 namespace DocumentIntelligence.IntegrationTests.Api;
 
@@ -134,8 +130,8 @@ public sealed class SemanticSearchEndpointsTests : IAsyncLifetime
         await using var host = new ApiTestHost(_database);
         using var client = host.CreateClient();
 
-        Assert.Equal(new FeaturesResponse(false), await client.GetFromJsonAsync<FeaturesResponse>("/api/features", Cancellation));
-        Assert.Equal(new FeaturesResponse(true), await _client.GetFromJsonAsync<FeaturesResponse>("/api/features", Cancellation));
+        Assert.Equal(new FeaturesResponse(false, false), await client.GetFromJsonAsync<FeaturesResponse>("/api/features", Cancellation));
+        Assert.Equal(new FeaturesResponse(true, false), await _client.GetFromJsonAsync<FeaturesResponse>("/api/features", Cancellation));
         using var response = await client.GetAsync(new Uri("/api/search?mode=meaning&q=czynsz", UriKind.Relative), Cancellation);
         Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
     }
@@ -157,53 +153,13 @@ public sealed class SemanticSearchEndpointsTests : IAsyncLifetime
 
     private Task<Document> SaveAsync(Document document, params float[] closeness) => SaveAsync(document, _embedder.Model, closeness);
 
-    /// <summary>Saves the document with one chunk per page, as close to every query as given (0 to 1).</summary>
-    private async Task<Document> SaveAsync(Document document, string model, params float[] closeness)
-    {
-        await _host.SaveAsync(document);
-        await using var context = _database.CreateContext();
-        var pages = await context.DocumentPages.Where(p => p.DocumentId == document.Id).OrderBy(p => p.PageNumber).ToListAsync(Cancellation);
-        foreach (var (page, cosine) in pages.Zip(closeness))
-        {
-            context.Entry(page).Property("EmbeddingModel").CurrentValue = model;
-            context.DocumentChunks.Add(new DocumentChunk
-            {
-                PageId = page.Id,
-                Number = 1,
-                Start = 0,
-                Length = page.Text.Length,
-                Embedding = new SqlVector<float>(Vector(cosine)),
-            });
-        }
-
-        await context.SaveChangesAsync(Cancellation);
-        return document;
-    }
+    private Task<Document> SaveAsync(Document document, string model, params float[] closeness) =>
+        _host.SaveEmbeddedAsync(document, model, closeness);
 
     private async Task<SearchResponse> SearchAsync(string parameters = "")
     {
         var results = await _client.GetFromJsonAsync<SearchResponse>("/api/search?mode=meaning&q=kto+p%C5%82aci" + parameters, Cancellation);
         Assert.NotNull(results);
         return results;
-    }
-
-    private static float[] Vector(float cosine)
-    {
-        var vector = new float[1536];
-        vector[0] = cosine;
-        vector[1] = MathF.Sqrt(1 - (cosine * cosine));
-        return vector;
-    }
-
-    private sealed class FakeEmbedder : ITextEmbedder
-    {
-        public string Model { get; } = "model-" + Guid.NewGuid().ToString("N");
-
-        public bool Fails { get; set; }
-
-        public Task<IReadOnlyList<ReadOnlyMemory<float>>> EmbedAsync(IReadOnlyList<string> texts, CancellationToken cancellationToken) =>
-            Fails
-                ? throw new HttpRequestException("secret-engine is down")
-                : Task.FromResult<IReadOnlyList<ReadOnlyMemory<float>>>([.. texts.Select(_ => new ReadOnlyMemory<float>(Vector(1)))]);
     }
 }

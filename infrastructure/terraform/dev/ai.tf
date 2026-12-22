@@ -30,3 +30,23 @@ resource "azurerm_cognitive_deployment" "embeddings" {
     capacity = var.embedding_capacity
   }
 }
+
+resource "azurerm_cognitive_deployment" "answers" {
+  name                   = var.answer_model
+  cognitive_account_id   = azurerm_cognitive_account.openai.id
+  version_upgrade_option = "NoAutoUpgrade"
+
+  model {
+    format  = "OpenAI"
+    name    = var.answer_model
+    version = var.answer_model_version
+  }
+
+  sku {
+    name     = var.answer_deployment_type
+    capacity = var.answer_capacity
+  }
+
+  # The account accepts one deployment change at a time.
+  depends_on = [azurerm_cognitive_deployment.embeddings]
+}

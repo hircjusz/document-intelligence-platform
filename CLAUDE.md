@@ -105,6 +105,13 @@ DOCINTEL_TEST_EMBEDDINGS="$(terraform -chdir=infrastructure/terraform/dev output
   dotnet run --project tests/IntegrationTests -- -class '*PolishRetrievalTests' -showLiveOutput   # DOCINTEL_TEST_EMBEDDINGS_MODEL compares another deployment
 ```
 
+The answer quality check (about 35 paid questions, ADR 0018) also needs the chat deployment:
+
+```bash
+DOCINTEL_TEST_EMBEDDINGS="$(terraform -chdir=infrastructure/terraform/dev output -raw openai_endpoint)" DOCINTEL_TEST_ANSWERS=gpt-6-luna \
+  dotnet run --project tests/IntegrationTests -- -class '*PolishAnswerTests' -showLiveOutput
+```
+
 Health probes and telemetry (ADR 0014):
 
 ```bash
@@ -131,6 +138,7 @@ OTEL_EXPORTER_OTLP_ENDPOINT="http://localhost:4317" dotnet run --project src/Doc
 - Full-text search runs `CONTAINS` on `DocumentPages.Text`. The catalog is accent-insensitive, which folds all Polish diacritics including `ł` (spike result, ADR 0003), so search terms are passed as typed. The index uses the Polish word breaker (LCID 1045) and no stoplist. Keep the database's default collation: `FullTextSearchTests` guard the folding. Full-text DDL lives in raw SQL migrations with `suppressTransaction: true`.
 - API endpoints are minimal APIs in `src/DocumentIntelligence.Api/Endpoints`, with public contract records in `Contracts/` (enum values mapped to stable strings there). Use cases live in `Application` (`DocumentQueries`, `DocumentCommands`, `ReprocessDocument`, `DocumentContent`, `SearchService`, `CategoryService`); errors are Application exceptions (`NotFoundException`, `RequestValidationException`, `ConflictException`) mapped to problem details by `ApiExceptionHandler`.
 - Search by meaning (`GET /api/search?mode=meaning`, `SemanticSearchService`, `SqlSemanticSearchIndex`): embeds the query (10 s limit) and ranks documents by their closest chunk with exact `VECTOR_DISTANCE`, best 20 on one page, no match counts or highlights. Off without `ITextEmbedder` (`GET /api/features` tells clients); off or not answering → `ServiceUnavailableException` → 503, while text search keeps working.
+- Questions (`POST /api/questions`, ADR 0018): `QuestionService` merges by-meaning and full-text passages (`IPassageSearch`, best 8), `OpenAiAnswerWriter` (port `IAnswerWriter`) answers from them only, and sources that were not sent are dropped; no valid source → `answer: null`. Document text is untrusted: no tools, passages as JSON data. 60 questions per user and hour (429). Registered only when `Embeddings:Endpoint` and `Answers:Model` are set; otherwise 503 and `questions: false` in `/api/features`.
 - Global search: `SearchQuery` turns user text into a `CONTAINS` condition (quoted text = phrase, other words ANDed, all on one page; only letters and digits reach SQL, so no full-text operators can be injected). SQL full-text picks and ranks the pages; `TextMatcher` (same case- and accent-folding, `ł` → `l`) finds offsets for match counts, snippets and highlighting.
 - Architecture tests (`tests/ArchitectureTests`) enforce ADR 0002: allowed project references per layer, no type-level dependencies across forbidden layers, no engine or vendor SDK namespaces in `Domain` or `Application`. A new project under `src/` fails the tests until it gets a rule in `Layers.cs`.
 

@@ -2,6 +2,7 @@ using DocumentIntelligence.Application.Categories;
 using DocumentIntelligence.Application.Classification;
 using DocumentIntelligence.Application.Documents;
 using DocumentIntelligence.Application.Documents.Processing;
+using DocumentIntelligence.Application.Questions;
 using DocumentIntelligence.Application.Search;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -23,6 +24,7 @@ public static class DependencyInjection
         services.AddScoped<ReprocessDocument>();
         services.AddScoped<SearchService>();
         services.AddScoped<SemanticSearchService>();
+        services.AddScoped<QuestionService>();
         services.AddScoped<CategoryService>();
         return services;
     }

@@ -30,8 +30,8 @@ public sealed class PolishRetrievalTests(ITestOutputHelper output)
 
         var embedder = OpenAiTextEmbedder.Create(options);
         var cancellationToken = TestContext.Current.CancellationToken;
-        var passages = await embedder.EmbedAsync([.. _set.Select(item => item.Passage)], cancellationToken);
-        var questions = await embedder.EmbedAsync([.. _set.Select(item => item.Question)], cancellationToken);
+        var passages = await embedder.EmbedAsync([.. Set.Select(item => item.Passage)], cancellationToken);
+        var questions = await embedder.EmbedAsync([.. Set.Select(item => item.Question)], cancellationToken);
 
         var ranks = questions.Select((question, index) => Rank(question, passages, index)).ToList();
 
@@ -39,7 +39,7 @@ public sealed class PolishRetrievalTests(ITestOutputHelper output)
             $"first {ranks.Count(rank => rank == 1)}, top 3 {ranks.Count(rank => rank <= 3)}, top {Top} {ranks.Count(rank => rank <= Top)} of {ranks.Count}");
         foreach (var (rank, index) in ranks.Select((rank, index) => (rank, index)).Where(item => item.rank > 1))
         {
-            output.WriteLine($"rank {rank}: {_set[index].Question}");
+            output.WriteLine($"rank {rank}: {Set[index].Question}");
         }
 
         Assert.Equal(30, ranks.Count);
@@ -65,7 +65,7 @@ public sealed class PolishRetrievalTests(ITestOutputHelper output)
     }
 
     // Groups of similar passages on purpose: several invoices, contracts and letters compete for each question.
-    private static readonly (string Passage, string Question)[] _set =
+    internal static readonly (string Passage, string Question)[] Set =
     [
         // Invoices and bills
         ("Faktura VAT nr 114/2026. Sprzedawca: Hurtownia Papiernicza Kleks. Papier ksero A4, 40 ryz, toner czarny, 2 szt. Razem brutto 1 386,40 zł. Termin płatności: 14 dni, przelew.", "Ile wydaliśmy na materiały biurowe do drukowania?"),

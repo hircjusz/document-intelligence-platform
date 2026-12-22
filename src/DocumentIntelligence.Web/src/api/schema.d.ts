@@ -24,6 +24,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/questions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask a question about the documents
+         * @description Answers from the content of the documents, optionally of one category, and names the pages it used. The answer is null when the documents do not hold it. Answers are generated: check them against the sources. It answers 503 when it is switched off (see /api/features) or temporarily unavailable.
+         */
+        post: operations["AskQuestion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/features": {
         parameters: {
             query?: never;
@@ -225,6 +245,21 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** @description Answer is null, and Sources empty, when the documents do not answer the question. */
+        AnswerResponse: {
+            question: string;
+            answer: null | string;
+            sources: components["schemas"]["AnswerSourceResponse"][];
+        };
+        /** @description A page the answer is based on; the excerpt is the beginning of the passage. */
+        AnswerSourceResponse: {
+            /** Format: uuid */
+            documentId: string;
+            title: string;
+            /** Format: int32 */
+            page: number;
+            excerpt: components["schemas"]["SnippetResponse"];
+        };
         CategoryCountResponse: {
             /** Format: uuid */
             categoryId: null | string;
@@ -328,6 +363,7 @@ export interface components {
         /** @description Optional features of this installation, so a client can hide what is switched off. */
         FeaturesResponse: {
             searchByMeaning: boolean;
+            questions: boolean;
         };
         HttpValidationProblemDetails: {
             type?: null | string;
@@ -365,6 +401,11 @@ export interface components {
             /** Format: uuid */
             documentId: string;
             status: string;
+        };
+        QuestionRequest: {
+            question: null | string;
+            /** Format: uuid */
+            categoryId: null | string;
         };
         SearchPageResponse: {
             /** Format: int32 */
@@ -466,6 +507,48 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SearchResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    AskQuestion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QuestionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnswerResponse"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
             /** @description Service Unavailable */

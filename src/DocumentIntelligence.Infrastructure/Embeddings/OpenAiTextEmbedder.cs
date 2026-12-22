@@ -20,15 +20,21 @@ internal sealed class OpenAiTextEmbedder(EmbeddingClient client, string model) :
 
     public static OpenAiTextEmbedder Create(EmbeddingOptions options)
     {
-        var endpoint = options.Endpoint
-            ?? throw new InvalidOperationException("Embeddings are not configured. Set Embeddings:Endpoint.");
+        var (policy, clientOptions) = Connect(options);
 #pragma warning disable OPENAI001 // The constructor with an authentication policy is still marked experimental.
-        var client = new EmbeddingClient(
-            options.Model,
-            new BearerTokenPolicy(CreateCredential(options), TokenScope),
-            new OpenAIClientOptions { Endpoint = new Uri(endpoint, "/openai/v1/") });
+        var client = new EmbeddingClient(options.Model, policy, clientOptions);
 #pragma warning restore OPENAI001
         return new OpenAiTextEmbedder(client, options.Model);
+    }
+
+    /// <summary>What any client of the account needs: the sign-in and the address.</summary>
+    internal static (BearerTokenPolicy Policy, OpenAIClientOptions Options) Connect(EmbeddingOptions options)
+    {
+        var endpoint = options.Endpoint
+            ?? throw new InvalidOperationException("Embeddings are not configured. Set Embeddings:Endpoint.");
+        return (
+            new BearerTokenPolicy(CreateCredential(options), TokenScope),
+            new OpenAIClientOptions { Endpoint = new Uri(endpoint, "/openai/v1/") });
     }
 
     internal static TokenCredential CreateCredential(EmbeddingOptions options) =>

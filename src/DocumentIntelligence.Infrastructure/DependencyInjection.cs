@@ -3,6 +3,7 @@ using DocumentIntelligence.Application.Categories;
 using DocumentIntelligence.Application.Documents;
 using DocumentIntelligence.Application.Documents.Processing;
 using DocumentIntelligence.Application.Documents.Upload;
+using DocumentIntelligence.Application.Questions;
 using DocumentIntelligence.Application.Search;
 using DocumentIntelligence.Infrastructure.Azure;
 using DocumentIntelligence.Infrastructure.Embeddings;
@@ -11,6 +12,7 @@ using DocumentIntelligence.Infrastructure.Messaging;
 using DocumentIntelligence.Infrastructure.Outbox;
 using DocumentIntelligence.Infrastructure.Persistence;
 using DocumentIntelligence.Infrastructure.Persistence.Repositories;
+using DocumentIntelligence.Infrastructure.Questions;
 using DocumentIntelligence.Infrastructure.Search;
 using DocumentIntelligence.Infrastructure.Storage;
 using DocumentIntelligence.Infrastructure.TextExtraction;
@@ -54,6 +56,7 @@ public static class DependencyInjection
         services.AddScoped<ICategoryRepository, CategoryRepository>();
         services.AddScoped<ISearchIndex, SqlFullTextSearchIndex>();
         services.AddScoped<ISemanticSearchIndex, SqlSemanticSearchIndex>();
+        services.AddScoped<IPassageSearch, SqlPassageSearch>();
         services.AddScoped<IUploadIdempotency, UploadIdempotency>();
         services.AddScoped<IProcessingRequests, EfProcessingRequests>();
         services.AddScoped<IUnitOfWork, EfUnitOfWork>();
@@ -79,6 +82,11 @@ public static class DependencyInjection
         if (EmbeddingOptions.Read(configuration) is { } embeddings)
         {
             services.AddSingleton<ITextEmbedder>(_ => OpenAiTextEmbedder.Create(embeddings));
+            // Questions need the embeddings too, and the chat model is in the same account.
+            if (configuration["Answers:Model"] is { Length: > 0 } answerModel)
+            {
+                services.AddSingleton<IAnswerWriter>(_ => OpenAiAnswerWriter.Create(embeddings, answerModel));
+            }
         }
 
         // Readiness (NFR-OPS-3). The Service Bus queue has no check here: with send-only rights the
