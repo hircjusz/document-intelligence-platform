@@ -5,6 +5,7 @@ using DocumentIntelligence.Application.Documents.Processing;
 using DocumentIntelligence.Application.Documents.Upload;
 using DocumentIntelligence.Application.Search;
 using DocumentIntelligence.Infrastructure.Azure;
+using DocumentIntelligence.Infrastructure.Embeddings;
 using DocumentIntelligence.Infrastructure.Health;
 using DocumentIntelligence.Infrastructure.Messaging;
 using DocumentIntelligence.Infrastructure.Outbox;
@@ -72,6 +73,13 @@ public static class DependencyInjection
         services.AddSingleton(sp => ServiceBusClientFactory.Create(sp.GetRequiredService<IOptions<ServiceBusOptions>>().Value).Client);
         services.AddSingleton<IProcessingQueue>(sp => new ServiceBusProcessingQueue(
             sp.GetRequiredService<ServiceBusClient>().CreateSender(sp.GetRequiredService<IOptions<ServiceBusOptions>>().Value.QueueName)));
+
+        // Optional (SRCH-8): without an endpoint there is no ITextEmbedder and search by meaning is off.
+        var embeddings = configuration.GetSection(EmbeddingOptions.SectionName).Get<EmbeddingOptions>();
+        if (embeddings?.Endpoint is not null)
+        {
+            services.AddSingleton<ITextEmbedder>(_ => OpenAiTextEmbedder.Create(embeddings));
+        }
 
         // Readiness (NFR-OPS-3). The Service Bus queue has no check here: with send-only rights the
         // API cannot probe it, and the outbox keeps messages until the queue is back.

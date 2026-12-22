@@ -47,6 +47,7 @@ internal static class Layers
         "Microsoft.Azure",
         "Microsoft.Data.SqlClient",
         "Microsoft.EntityFrameworkCore",
+        "OpenAI",
         "Tesseract",
     ];
 }
