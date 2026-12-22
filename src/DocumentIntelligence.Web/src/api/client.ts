@@ -10,6 +10,8 @@ import type {
   ListParams,
   PageText,
   ProblemDetails,
+  Features,
+  SearchMode,
   SearchResponse,
   UploadInput,
 } from './types';
@@ -176,8 +178,10 @@ export function createApi(options: ApiOptions) {
         }),
       ),
 
-    search: (q: string, categoryId: string | undefined, page = 1) =>
-      unwrap<SearchResponse>(client.GET('/api/search', { params: { query: { q, categoryId, page } } })),
+    search: (q: string, mode: SearchMode, categoryId: string | undefined, page = 1) =>
+      unwrap<SearchResponse>(client.GET('/api/search', { params: { query: { q, mode, categoryId, page } } })),
+
+    getFeatures: () => unwrap<Features>(client.GET('/api/features')),
 
     listCategories: () => unwrap<Category[]>(client.GET('/api/categories')),
     createCategory: (body: CategoryRequest) => unwrap<Category>(client.POST('/api/categories', { body })),

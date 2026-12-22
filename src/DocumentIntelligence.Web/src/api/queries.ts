@@ -1,6 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useApi } from './ApiContext';
-import type { DocumentList, DocumentStatus, ListParams } from './types';
+import type { DocumentList, DocumentStatus, ListParams, SearchMode } from './types';
 
 /** How often lists and details refresh while a document is Queued or Processing (DOC-6). */
 export const POLL_MS = 3000;
@@ -12,7 +12,9 @@ export const keys = {
   text: (id: string) => ['documents', 'item', id, 'text'] as const,
   hits: (id: string, q: string) => ['documents', 'item', id, 'hits', q] as const,
   categories: ['categories'] as const,
-  search: (q: string, categoryId: string | undefined) => ['search', q, categoryId ?? ''] as const,
+  features: ['features'] as const,
+  search: (q: string, mode: SearchMode, categoryId: string | undefined) =>
+    ['search', mode, q, categoryId ?? ''] as const,
 };
 
 export const isBusy = (status: string) => status === 'Queued' || status === 'Processing';
@@ -63,14 +65,23 @@ export function useCategories() {
   return useQuery({ queryKey: keys.categories, queryFn: () => api.listCategories() });
 }
 
-export function useSearch(q: string, categoryId: string | undefined) {
+/** Optional features of the installation; they change only with a deployment. */
+export function useFeatures() {
+  const api = useApi();
+  return useQuery({ queryKey: keys.features, queryFn: () => api.getFeatures(), staleTime: Infinity });
+}
+
+export function useSearch(q: string, mode: SearchMode, categoryId: string | undefined) {
   const api = useApi();
   const text = q.trim();
   return useQuery({
-    queryKey: keys.search(text, categoryId),
-    queryFn: () => api.search(text, categoryId),
+    queryKey: keys.search(text, mode, categoryId),
+    queryFn: () => api.search(text, mode, categoryId),
     enabled: text.length > 0,
-    placeholderData: keepPreviousData,
+    // Results of the other mode would be shown under the wrong heading.
+    placeholderData: (previous, query) => (query?.queryKey[1] === mode ? previous : undefined),
+    // The API already waited and retried; exact words are one click away.
+    ...(mode === 'meaning' && { retry: false }),
   });
 }
 

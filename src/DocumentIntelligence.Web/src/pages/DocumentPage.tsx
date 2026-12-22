@@ -18,10 +18,12 @@ export function DocumentPage() {
   const id = useParams().id!;
   const [params] = useSearchParams();
   const highlight = params.get('hl') ?? '';
+  const startPage = Number(params.get('at'));
   const navigate = useNavigate();
   const listUrl = (() => {
     const next = new URLSearchParams(params);
     next.delete('hl');
+    next.delete('at');
     const s = next.toString();
     return s ? `/?${s}` : '/';
   })();
@@ -37,6 +39,7 @@ export function DocumentPage() {
   const text = useDocumentText(id, status);
   const hits = useDocumentHits(id, highlight, status);
   const firstHit = useRef<HTMLElement | null>(null);
+  const startPageRef = useRef<HTMLDivElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const categoryId = useId();
 
@@ -57,6 +60,13 @@ export function DocumentPage() {
       firstHit.current?.scrollIntoView({ block: 'center' });
     }
   }, [text.data, hits.data]);
+
+  // A result found by meaning has no words to highlight: open at its page.
+  useEffect(() => {
+    if (text.data) {
+      startPageRef.current?.scrollIntoView({ block: 'start' });
+    }
+  }, [text.data, startPage]);
 
   const loaded = !!doc.data;
   useEffect(() => {
@@ -220,7 +230,11 @@ export function DocumentPage() {
           {text.isError && <p className="text-sm text-danger">The text could not be loaded.</p>}
           {text.data?.length === 0 && <p className="text-sm text-muted">No text was found in this document.</p>}
           {text.data?.map((page) => (
-            <div key={page.page} className="flex flex-col gap-1.5">
+            <div
+              key={page.page}
+              ref={page.page === startPage ? startPageRef : undefined}
+              className="flex flex-col gap-1.5"
+            >
               <span className="font-mono text-xs text-muted">page {page.page}</span>
               <div className="sheet" lang={d.language === 'auto' ? undefined : d.language}>
                 {segments(page.text, matchesByPage.get(page.page) ?? []).map((part, i) => {
