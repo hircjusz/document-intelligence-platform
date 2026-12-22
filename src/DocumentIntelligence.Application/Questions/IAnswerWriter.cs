@@ -8,6 +8,7 @@ namespace DocumentIntelligence.Application.Questions;
 public interface IAnswerWriter
 {
     /// <returns>The answer, or one without text when the passages do not hold it.</returns>
+    /// <exception cref="Common.RequestValidationException">A safety filter refuses the question or a passage.</exception>
     Task<WrittenAnswer> WriteAsync(string question, IReadOnlyList<Passage> passages, CancellationToken cancellationToken);
 }
 

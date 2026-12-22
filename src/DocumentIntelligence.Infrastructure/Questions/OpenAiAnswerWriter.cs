@@ -1,5 +1,7 @@
+using System.ClientModel;
 using System.Text.Encodings.Web;
 using System.Text.Json;
+using DocumentIntelligence.Application.Common;
 using DocumentIntelligence.Application.Questions;
 using DocumentIntelligence.Infrastructure.Embeddings;
 using OpenAI.Chat;
@@ -61,18 +63,23 @@ internal sealed class OpenAiAnswerWriter(ChatClient client) : IAnswerWriter
 
     public async Task<WrittenAnswer> WriteAsync(string question, IReadOnlyList<Passage> passages, CancellationToken cancellationToken)
     {
-        ChatCompletion completion = await client.CompleteChatAsync(
-            [new SystemChatMessage(Instructions), new UserChatMessage(Prompt(question, passages))],
-            new ChatCompletionOptions
-            {
-                MaxOutputTokenCount = MaxOutputTokens,
+        var options = new ChatCompletionOptions
+        {
+            MaxOutputTokenCount = MaxOutputTokens,
 #pragma warning disable OPENAI001 // Reasoning effort is still marked experimental.
-                ReasoningEffortLevel = ChatReasoningEffortLevel.Low,
+            ReasoningEffortLevel = ChatReasoningEffortLevel.Low,
 #pragma warning restore OPENAI001
-                ResponseFormat = ChatResponseFormat.CreateJsonSchemaFormat("answer", _schema, jsonSchemaIsStrict: true),
-            },
-            cancellationToken);
-        return Read(completion);
+            ResponseFormat = ChatResponseFormat.CreateJsonSchemaFormat("answer", _schema, jsonSchemaIsStrict: true),
+        };
+        try
+        {
+            return Read(await client.CompleteChatAsync(
+                [new SystemChatMessage(Instructions), new UserChatMessage(Prompt(question, passages))], options, cancellationToken));
+        }
+        catch (ClientResultException e) when (e.Message.Contains("content_filter", StringComparison.Ordinal))
+        {
+            throw Blocked();
+        }
     }
 
     internal static string Prompt(string question, IReadOnlyList<Passage> passages) => JsonSerializer.Serialize(
@@ -96,6 +103,11 @@ internal sealed class OpenAiAnswerWriter(ChatClient client) : IAnswerWriter
             return new WrittenAnswer(null, []);
         }
 
+        if (completion.FinishReason == ChatFinishReason.ContentFilter)
+        {
+            throw Blocked();
+        }
+
         if (completion.FinishReason != ChatFinishReason.Stop)
         {
             throw new InvalidOperationException($"The model stopped before finishing the answer: {completion.FinishReason}.");
@@ -105,6 +117,10 @@ internal sealed class OpenAiAnswerWriter(ChatClient client) : IAnswerWriter
             ?? throw new InvalidOperationException("The model returned no answer.");
         return new WrittenAnswer(reply.Found ? reply.Answer : null, reply.Sources);
     }
+
+    private static RequestValidationException Blocked() => RequestValidationException.For(
+        "question",
+        "A safety filter blocked this question, because of its wording or because of text in a matching document. Ask it differently or use the search.");
 
     private sealed record Reply(bool Found, string Answer, IReadOnlyList<int> Sources);
 }

@@ -397,10 +397,20 @@ describe('ask', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Ask' }));
     await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('could not be answered right now'));
 
+    reply = new Response(
+      JSON.stringify({ status: 400, errors: { question: ['A safety filter blocked this question.'] } }),
+      {
+        status: 400,
+        headers: { 'content-type': 'application/problem+json' },
+      },
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Ask' }));
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('safety filter blocked'));
+
     reply = found;
     await userEvent.click(screen.getByRole('button', { name: 'Ask' }));
     expect(await screen.findByText('Kaucja wynosi 4000 zł.')).toBeInTheDocument();
-    expect(asked(api)).toHaveLength(3);
+    expect(asked(api)).toHaveLength(4);
   });
 
   it('is hidden and asks nothing when the feature is off', async () => {

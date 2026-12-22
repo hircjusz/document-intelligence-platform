@@ -35,7 +35,7 @@ export interface paths {
         put?: never;
         /**
          * Ask a question about the documents
-         * @description Answers from the content of the documents, optionally of one category, and names the pages it used. The answer is null when the documents do not hold it. Answers are generated: check them against the sources. It answers 503 when it is switched off (see /api/features) or temporarily unavailable.
+         * @description Answers from the content of the documents, optionally of one category, and names the pages it used. The answer is null when the documents do not hold it. Answers are generated: check them against the sources. It answers 400 when the question is invalid or a safety filter blocks it, and 503 when it is switched off (see /api/features) or temporarily unavailable.
          */
         post: operations["AskQuestion"];
         delete?: never;
@@ -540,6 +540,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AnswerResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
                 };
             };
             /** @description Too Many Requests */

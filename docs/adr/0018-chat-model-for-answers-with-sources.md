@@ -1,6 +1,6 @@
 # 0018. Chat model for answers with sources
 
-- **Status:** Proposed (the owner has not confirmed the model yet)
+- **Status:** Accepted
 - **Date:** 2026-12-22
 
 ## Context
@@ -27,5 +27,6 @@ Step 6 of the [RAG plan](../plans/rag.md) answers questions from document conten
 
 - The question and up to 8 passages (about 12,000 characters) go to the project's Azure OpenAI account.
 - The instructions lower the risk of prompt injection but cannot remove it. With no tools, the worst case is a wrong answer, so clients show the sources next to it.
-- The service's own content filter can refuse a request; the API then answers 503.
+- The service's own content filter refuses a request when a passage looks like an attack ("ignore your instructions"). The API then answers 400 with an explanation, so one such document blocks the questions that match it. That is accepted: it is safe, and removing the filter is not.
 - Answers are generated and can be wrong even with a valid source.
+- An answer is missed when its passage is not among the best 8. In the quality check that happened to 1 of 30 questions ("depozyt" for a text that says "kaucja", rank 10).

@@ -47,6 +47,7 @@ internal static class QuestionEndpoints
         app.MapPost("/api/questions", async (QuestionRequest request, QuestionService questions, CancellationToken ct) =>
                 TypedResults.Ok((await questions.AskAsync(request.Question, request.CategoryId, ct)).ToContract()))
             .RequireRateLimiting(RateLimitPolicy)
+            .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status429TooManyRequests)
             .ProducesProblem(StatusCodes.Status503ServiceUnavailable)
             .WithTags("Questions")
@@ -55,7 +56,7 @@ internal static class QuestionEndpoints
             .WithDescription(
                 "Answers from the content of the documents, optionally of one category, and names the pages it used. " +
                 "The answer is null when the documents do not hold it. Answers are generated: check them against the sources. " +
-                "It answers 503 when it is switched off (see /api/features) or temporarily unavailable.");
+                "It answers 400 when the question is invalid or a safety filter blocks it, and 503 when it is switched off (see /api/features) or temporarily unavailable.");
 
         return app;
     }
