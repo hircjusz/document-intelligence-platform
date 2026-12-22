@@ -23,6 +23,8 @@ builder.Services.AddOpenApi();
 // Entra ID bearer tokens (or the Development scheme locally), workspace allowlist and CORS for the panel.
 builder.AddApiSecurity();
 
+builder.Services.AddQuestionRateLimit();
+
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddOutboxDispatcher(builder.Configuration);
@@ -36,6 +38,7 @@ var app = builder.Build();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 app.UseApiSecurity();
+app.UseRateLimiter();
 
 app.MapHealthEndpoints();
 var openApi = app.MapOpenApi();
@@ -48,6 +51,7 @@ if (app.Environment.IsDevelopment())
 app.MapUploadEndpoints();
 app.MapDocumentEndpoints();
 app.MapSearchEndpoints();
+app.MapQuestionEndpoints();
 app.MapCategoryEndpoints();
 app.MapFeatureEndpoints();
 

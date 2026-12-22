@@ -12,8 +12,7 @@ public sealed class SemanticSearchService(ISemanticSearchIndex index, ITextEmbed
 {
     public const int MaxResults = 20;
 
-    // The embedding client retries for minutes, which suits the indexer but not a waiting user.
-    private static readonly TimeSpan _embeddingTimeout = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan _embeddingLimit = TimeSpan.FromSeconds(10);
 
     public bool IsAvailable => embedder is not null;
 
@@ -36,8 +35,12 @@ public sealed class SemanticSearchService(ISemanticSearchIndex index, ITextEmbed
             throw new ServiceUnavailableException("Search by meaning is not switched on. Search for exact words instead.");
         }
 
-        var vector = await EmbedAsync(embedder, query, cancellationToken);
-        var found = await index.SearchAsync(vector, embedder.Model, categoryId, MaxResults, cancellationToken);
+        var vectors = await ExternalCall.RunAsync(
+            token => embedder.EmbedAsync([query], token),
+            _embeddingLimit,
+            "Search by meaning does not answer right now. Try again later or search for exact words.",
+            cancellationToken);
+        var found = await index.SearchAsync(vectors[0], embedder.Model, categoryId, MaxResults, cancellationToken);
         return new SearchResults(
             query,
             [.. found.Documents.Select(ToResult)],
@@ -45,20 +48,6 @@ public sealed class SemanticSearchService(ISemanticSearchIndex index, ITextEmbed
             Page: 1,
             MaxResults,
             found.CategoryCounts);
-    }
-
-    private static async Task<ReadOnlyMemory<float>> EmbedAsync(ITextEmbedder embedder, string query, CancellationToken cancellationToken)
-    {
-        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        timeout.CancelAfter(_embeddingTimeout);
-        try
-        {
-            return (await embedder.EmbedAsync([query], timeout.Token))[0];
-        }
-        catch (Exception e) when (!cancellationToken.IsCancellationRequested)
-        {
-            throw new ServiceUnavailableException("Search by meaning does not answer right now. Try again later or search for exact words.", e);
-        }
     }
 
     private static SearchResult ToResult(SemanticIndexDocument document)

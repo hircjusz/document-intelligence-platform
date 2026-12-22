@@ -77,6 +77,58 @@
         }
       }
     },
+    "/api/questions": {
+      "post": {
+        "tags": [
+          "Questions"
+        ],
+        "summary": "Ask a question about the documents",
+        "description": "Answers from the content of the documents, optionally of one category, and names the pages it used. The answer is null when the documents do not hold it. Answers are generated: check them against the sources. It answers 503 when it is switched off (see /api/features) or temporarily unavailable.",
+        "operationId": "AskQuestion",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QuestionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnswerResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/features": {
       "get": {
         "tags": [
@@ -728,6 +780,58 @@
   },
   "components": {
     "schemas": {
+      "AnswerResponse": {
+        "required": [
+          "question",
+          "answer",
+          "sources"
+        ],
+        "type": "object",
+        "properties": {
+          "question": {
+            "type": "string"
+          },
+          "answer": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AnswerSourceResponse"
+            }
+          }
+        },
+        "description": "Answer is null, and Sources empty, when the documents do not answer the question."
+      },
+      "AnswerSourceResponse": {
+        "required": [
+          "documentId",
+          "title",
+          "page",
+          "excerpt"
+        ],
+        "type": "object",
+        "properties": {
+          "documentId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "page": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "excerpt": {
+            "$ref": "#/components/schemas/SnippetResponse"
+          }
+        },
+        "description": "A page the answer is based on; the excerpt is the beginning of the passage."
+      },
       "CategoryCountResponse": {
         "required": [
           "categoryId",
@@ -1116,11 +1220,15 @@
       },
       "FeaturesResponse": {
         "required": [
-          "searchByMeaning"
+          "searchByMeaning",
+          "questions"
         ],
         "type": "object",
         "properties": {
           "searchByMeaning": {
+            "type": "boolean"
+          },
+          "questions": {
             "type": "boolean"
           }
         },
@@ -1263,6 +1371,28 @@
           }
         },
         "description": "Answer of POST /api/documents/{id}/reprocess: the document is queued again."
+      },
+      "QuestionRequest": {
+        "required": [
+          "question",
+          "categoryId"
+        ],
+        "type": "object",
+        "properties": {
+          "question": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "categoryId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          }
+        }
       },
       "SearchPageResponse": {
         "required": [
@@ -1497,6 +1627,9 @@
   "tags": [
     {
       "name": "Search"
+    },
+    {
+      "name": "Questions"
     },
     {
       "name": "Features"

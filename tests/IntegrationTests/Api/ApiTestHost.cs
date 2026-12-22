@@ -1,13 +1,17 @@
 using System.Collections.Concurrent;
 using DocumentIntelligence.Application.Documents;
+using DocumentIntelligence.Application.Questions;
 using DocumentIntelligence.Application.Search;
 using DocumentIntelligence.Domain.Categories;
 using DocumentIntelligence.Domain.Documents;
 using DocumentIntelligence.Infrastructure;
+using DocumentIntelligence.Infrastructure.Embeddings;
 using DocumentIntelligence.IntegrationTests.Persistence;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
+using Microsoft.Data.SqlTypes;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace DocumentIntelligence.IntegrationTests.Api;
@@ -27,6 +31,9 @@ public sealed class ApiTestHost(SqlServerDatabase database) : WebApplicationFact
     /// <summary>Null leaves search by meaning off, as without an embedding service.</summary>
     public ITextEmbedder? Embedder { get; init; }
 
+    /// <summary>Null leaves questions off, as without an answering service.</summary>
+    public IAnswerWriter? AnswerWriter { get; init; }
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseSetting($"ConnectionStrings:{DependencyInjection.ConnectionStringName}", database.ConnectionString);
@@ -38,6 +45,11 @@ public sealed class ApiTestHost(SqlServerDatabase database) : WebApplicationFact
             if (Embedder is not null)
             {
                 services.AddSingleton(Embedder);
+            }
+
+            if (AnswerWriter is not null)
+            {
+                services.AddSingleton(AnswerWriter);
             }
         });
     }
@@ -56,6 +68,35 @@ public sealed class ApiTestHost(SqlServerDatabase database) : WebApplicationFact
         context.Categories.Add(category);
         await context.SaveChangesAsync(TestContext.Current.CancellationToken);
         return category;
+    }
+
+    /// <summary>
+    /// Saves the document with one chunk per page, as close to every query as given (0 to 1).
+    /// Pages beyond the given numbers stay without an embedding.
+    /// </summary>
+    public async Task<Document> SaveEmbeddedAsync(Document document, string model, params float[] closeness)
+    {
+        await SaveAsync(document);
+        await using var context = database.CreateContext();
+        var pages = await context.DocumentPages
+            .Where(p => p.DocumentId == document.Id)
+            .OrderBy(p => p.PageNumber)
+            .ToListAsync(TestContext.Current.CancellationToken);
+        foreach (var (page, cosine) in pages.Zip(closeness))
+        {
+            context.Entry(page).Property("EmbeddingModel").CurrentValue = model;
+            context.DocumentChunks.Add(new DocumentChunk
+            {
+                PageId = page.Id,
+                Number = 1,
+                Start = 0,
+                Length = page.Text.Length,
+                Embedding = new SqlVector<float>(FakeEmbedder.Vector(cosine)),
+            });
+        }
+
+        await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        return document;
     }
 
     /// <summary>A category with a unique name, so a test can filter on its own documents.</summary>

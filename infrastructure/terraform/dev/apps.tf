@@ -49,6 +49,7 @@ locals {
   api_env = merge(local.common_env, local.identity_env.api, {
     AzureAd__ClientId       = var.api_client_id
     Access__AllowedUsers    = join(",", var.allowed_users)
+    Answers__Model          = azurerm_cognitive_deployment.answers.name
     Cors__AllowedOrigins__0 = "https://${azurerm_static_web_app.panel.default_host_name}"
     }, var.panel_custom_domain == null ? {} : {
     Cors__AllowedOrigins__1 = "https://${var.panel_custom_domain}"
