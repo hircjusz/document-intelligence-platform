@@ -1,5 +1,6 @@
 using DocumentIntelligence.Domain.Categories;
 using DocumentIntelligence.Domain.Documents;
+using DocumentIntelligence.Infrastructure.Embeddings;
 using DocumentIntelligence.Infrastructure.Outbox;
 using Microsoft.EntityFrameworkCore;
 
@@ -17,6 +18,8 @@ public sealed class DocumentIntelligenceDbContext(DbContextOptions<DocumentIntel
     public DbSet<DocumentPage> DocumentPages => Set<DocumentPage>();
 
     public DbSet<Category> Categories => Set<Category>();
+
+    internal DbSet<DocumentChunk> DocumentChunks => Set<DocumentChunk>();
 
     internal DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
 

@@ -75,8 +75,7 @@ public static class DependencyInjection
             sp.GetRequiredService<ServiceBusClient>().CreateSender(sp.GetRequiredService<IOptions<ServiceBusOptions>>().Value.QueueName)));
 
         // Optional (SRCH-8): without an endpoint there is no ITextEmbedder and search by meaning is off.
-        var embeddings = configuration.GetSection(EmbeddingOptions.SectionName).Get<EmbeddingOptions>();
-        if (embeddings?.Endpoint is not null)
+        if (EmbeddingOptions.Read(configuration) is { } embeddings)
         {
             services.AddSingleton<ITextEmbedder>(_ => OpenAiTextEmbedder.Create(embeddings));
         }
@@ -111,7 +110,7 @@ public static class DependencyInjection
     /// <summary>
     /// Adds what the OCR worker host needs besides <see cref="AddInfrastructure"/>: the default text
     /// extractor (Poppler and Tesseract command-line tools, ADR 0013), the processing rules and the
-    /// consumer of the processing queue.
+    /// consumer of the processing queue. With embeddings configured it also embeds processed pages.
     /// </summary>
     public static IServiceCollection AddProcessingWorker(this IServiceCollection services, IConfiguration configuration)
     {
@@ -124,6 +123,11 @@ public static class DependencyInjection
         services.AddSingleton<ITextExtractor, CommandLineTextExtractor>();
         services.AddSingleton<ProcessingQueueState>();
         services.AddHostedService<ProcessingQueueConsumer>();
+        if (EmbeddingOptions.Read(configuration) is not null)
+        {
+            services.AddHostedService<EmbeddingIndexer>();
+        }
+
         services.AddHealthChecks()
             .AddCheck<ProcessingQueueHealthCheck>(HealthCheckNames.ProcessingQueue, timeout: HealthCheckNames.Timeout);
         return services;

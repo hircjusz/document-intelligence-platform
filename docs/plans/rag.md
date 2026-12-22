@@ -144,8 +144,8 @@ Chat history, streaming answers, field extraction and AI classification, Cosmos 
 | Step | Status |
 |---|---|
 | 1. Azure OpenAI resource | done (2026-12-22) |
-| 2. Embedding adapter and quality check | in review; right passage in the top 5 for 29 of 30 questions, first for 26 (2026-12-22) |
-| 3. Store embeddings | not started |
+| 2. Embedding adapter and quality check | done; right passage in the top 5 for 29 of 30 questions, first for 26 (2026-12-22) |
+| 3. Store embeddings | in review |
 | 4. Search API | not started |
 | 5. Search in the panel | not started |
 | 6. Questions API | not started |
