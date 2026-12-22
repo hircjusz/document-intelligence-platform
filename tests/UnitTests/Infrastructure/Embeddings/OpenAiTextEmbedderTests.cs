@@ -23,25 +23,32 @@ public sealed class OpenAiTextEmbedderTests
     [InlineData("")]
     public void Is_not_registered_without_an_endpoint(string? endpoint)
     {
-        using var provider = Provider(endpoint);
+        var services = WorkerServices(endpoint);
 
-        Assert.Null(provider.GetService<ITextEmbedder>());
+        Assert.DoesNotContain(services, service => service.ServiceType == typeof(ITextEmbedder));
+        Assert.DoesNotContain(services, service => service.ImplementationType == typeof(EmbeddingIndexer));
     }
 
     [Fact]
-    public void Is_registered_with_the_configured_model_when_an_endpoint_is_set()
+    public void Is_registered_with_the_configured_model_and_the_indexer_when_an_endpoint_is_set()
     {
-        using var provider = Provider("https://oai-docintel-dev.openai.azure.com/");
+        var services = WorkerServices("https://oai-docintel-dev.openai.azure.com/");
+        using var provider = services.BuildServiceProvider();
 
         Assert.Equal("test-model", provider.GetRequiredService<ITextEmbedder>().Model);
+        Assert.Single(services, service => service.ImplementationType == typeof(EmbeddingIndexer));
     }
 
-    private static ServiceProvider Provider(string? endpoint) =>
-        new ServiceCollection()
-            .AddInfrastructure(new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
-            {
-                ["Embeddings:Endpoint"] = endpoint,
-                ["Embeddings:Model"] = "test-model",
-            }).Build())
-            .BuildServiceProvider();
+    private static ServiceCollection WorkerServices(string? endpoint)
+    {
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["Embeddings:Endpoint"] = endpoint,
+            ["Embeddings:Model"] = "test-model",
+        }).Build();
+        var services = new ServiceCollection();
+        services.AddInfrastructure(configuration);
+        services.AddProcessingWorker(configuration);
+        return services;
+    }
 }
