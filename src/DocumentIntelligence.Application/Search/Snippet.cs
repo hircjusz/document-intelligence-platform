@@ -11,6 +11,7 @@ public sealed record Snippet(string Text, IReadOnlyList<TextSpan> Highlights, bo
 {
     public const int ContextBefore = 60;
     public const int ContextAfter = 120;
+    public const int PassageLength = 300;
 
     public static Snippet Create(string text, IReadOnlyList<TextSpan> matches)
     {
@@ -20,7 +21,20 @@ public sealed record Snippet(string Text, IReadOnlyList<TextSpan> Highlights, bo
         var anchor = matches.Count > 0 ? matches[0] : new TextSpan(0, 0);
         var start = WordStartAtOrBefore(text, Math.Max(0, anchor.Start - ContextBefore));
         var end = WordEndAtOrAfter(text, Math.Min(text.Length, anchor.Start + anchor.Length + ContextAfter));
+        return Cut(text, start, end, matches);
+    }
 
+    /// <summary>The beginning of a passage found by meaning, which has no matching words to centre on.</summary>
+    public static Snippet OfPassage(string text, TextChunk passage)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+
+        var end = Math.Min(passage.End, WordEndAtOrAfter(text, Math.Min(passage.End, passage.Start + PassageLength)));
+        return Cut(text, passage.Start, end, []);
+    }
+
+    private static Snippet Cut(string text, int start, int end, IReadOnlyList<TextSpan> matches)
+    {
         // Copy text[start..end) collapsing whitespace runs, and remember where each source index lands.
         var builder = new StringBuilder(end - start);
         var map = new int[end - start + 1];

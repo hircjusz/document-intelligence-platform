@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using DocumentIntelligence.Application.Documents;
+using DocumentIntelligence.Application.Search;
 using DocumentIntelligence.Domain.Categories;
 using DocumentIntelligence.Domain.Documents;
 using DocumentIntelligence.Infrastructure;
@@ -23,6 +24,9 @@ public sealed class ApiTestHost(SqlServerDatabase database) : WebApplicationFact
 
     public SqlServerDatabase Database => database;
 
+    /// <summary>Null leaves search by meaning off, as without an embedding service.</summary>
+    public ITextEmbedder? Embedder { get; init; }
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseSetting($"ConnectionStrings:{DependencyInjection.ConnectionStringName}", database.ConnectionString);
@@ -31,6 +35,10 @@ public sealed class ApiTestHost(SqlServerDatabase database) : WebApplicationFact
         {
             services.AddSingleton<IDocumentFileStore>(Files);
             services.AddSingleton<IProcessingRequests>(ProcessingRequests);
+            if (Embedder is not null)
+            {
+                services.AddSingleton(Embedder);
+            }
         });
     }
 

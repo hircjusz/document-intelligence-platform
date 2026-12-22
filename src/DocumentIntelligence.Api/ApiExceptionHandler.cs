@@ -9,7 +9,7 @@ namespace DocumentIntelligence.Api;
 /// Maps application errors to RFC 9457 problem details (requirements section 11). Messages are
 /// written by the application layer and never contain engine or storage details.
 /// </summary>
-internal sealed class ApiExceptionHandler(IProblemDetailsService problemDetails) : IExceptionHandler
+internal sealed partial class ApiExceptionHandler(IProblemDetailsService problemDetails, ILogger<ApiExceptionHandler> logger) : IExceptionHandler
 {
     public async ValueTask<bool> TryHandleAsync(HttpContext httpContext, Exception exception, CancellationToken cancellationToken)
     {
@@ -39,12 +39,23 @@ internal sealed class ApiExceptionHandler(IProblemDetailsService problemDetails)
                 Title = "Conflict.",
                 Detail = domain.Message,
             },
+            ServiceUnavailableException unavailable => new ProblemDetails
+            {
+                Status = StatusCodes.Status503ServiceUnavailable,
+                Title = "Temporarily unavailable.",
+                Detail = unavailable.Message,
+            },
             _ => null,
         };
 
         if (problem is null)
         {
             return false;
+        }
+
+        if (exception is ServiceUnavailableException { InnerException: { } cause })
+        {
+            LogServiceUnavailable(cause);
         }
 
         httpContext.Response.StatusCode = problem.Status!.Value;
@@ -55,4 +66,7 @@ internal sealed class ApiExceptionHandler(IProblemDetailsService problemDetails)
             Exception = exception,
         });
     }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "A service this request needs did not answer")]
+    private partial void LogServiceUnavailable(Exception exception);
 }

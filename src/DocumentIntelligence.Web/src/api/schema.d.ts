@@ -11,7 +11,28 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * Search documents
+         * @description mode=exact (the default) finds pages that contain all the words. mode=meaning finds passages close in meaning: at most the 20 best documents on one page, with match counts of 0 and no highlights. It answers 503 when it is switched off (see /api/features) or temporarily unavailable.
+         */
         get: operations["Search"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/features": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Optional features that are switched on */
+        get: operations["GetFeatures"];
         put?: never;
         post?: never;
         delete?: never;
@@ -304,6 +325,10 @@ export interface components {
             message: string;
             advice: string;
         };
+        /** @description Optional features of this installation, so a client can hide what is switched off. */
+        FeaturesResponse: {
+            searchByMeaning: boolean;
+        };
         HttpValidationProblemDetails: {
             type?: null | string;
             title?: null | string;
@@ -423,6 +448,7 @@ export interface operations {
         parameters: {
             query?: {
                 q?: string;
+                mode?: string;
                 categoryId?: string;
                 page?: number;
                 pageSize?: number;
@@ -440,6 +466,35 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SearchResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetFeatures: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeaturesResponse"];
                 };
             };
         };

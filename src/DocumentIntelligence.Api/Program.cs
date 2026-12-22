@@ -49,5 +49,6 @@ app.MapUploadEndpoints();
 app.MapDocumentEndpoints();
 app.MapSearchEndpoints();
 app.MapCategoryEndpoints();
+app.MapFeatureEndpoints();
 
 app.Run();
