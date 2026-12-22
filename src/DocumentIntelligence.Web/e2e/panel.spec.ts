@@ -32,7 +32,11 @@ test('sign in, upload a PDF, wait for Completed, search and open the hit', async
   await search.press('Enter');
   await expect(page.getByRole('heading', { name: 'Search' })).toBeVisible();
   const result = page.getByRole('listitem').filter({ hasText: title });
-  await expect(result).toContainText('page 1');
+  // Full-text indexing is asynchronous: a Completed document can take a few seconds to become searchable.
+  await expect(async () => {
+    await page.reload();
+    await expect(result).toContainText('page 1', { timeout: 3_000 });
+  }).toPass({ timeout: 60_000 });
   await expect(result.locator('mark')).toHaveText(marker);
 
   await result.getByRole('link', { name: title }).click();
