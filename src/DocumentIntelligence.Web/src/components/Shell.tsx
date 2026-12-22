@@ -1,7 +1,8 @@
 import { useRef, useState, type DragEvent, type ReactNode } from 'react';
 import { NavLink, useLocation } from 'react-router';
+import { useFeatures } from '../api/queries';
 import { initialsOf, useAuth } from '../auth/auth';
-import { DocumentIcon, FolderIcon, LogoMark, UploadIcon } from './icons';
+import { DocumentIcon, FolderIcon, LogoMark, QuestionIcon, UploadIcon } from './icons';
 import { SearchBar } from './SearchBar';
 import { useUpload } from './upload';
 
@@ -14,6 +15,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const auth = useAuth();
   const openUpload = useUpload();
   const location = useLocation();
+  const questions = useFeatures().data?.questions;
   const [dragging, setDragging] = useState(false);
   const depth = useRef(0);
   const user = auth.user!;
@@ -61,12 +63,17 @@ export function Shell({ children }: { children: ReactNode }) {
         Skip to content
       </a>
 
-      <header className="flex items-center justify-between gap-2 bg-ink px-4 py-2.5 text-white md:hidden">
+      <header className="flex flex-wrap items-center justify-between gap-x-2 bg-ink px-4 py-2.5 text-white md:hidden">
         <span className="text-sm leading-tight font-bold">Document Intelligence</span>
-        <nav aria-label="Main" className="flex gap-1">
+        <nav aria-label="Main" className="-mx-2.5 flex flex-wrap">
           <NavLink to="/" className={() => topLink(onDocuments || location.pathname === '/search')}>
             Documents
           </NavLink>
+          {questions && (
+            <NavLink to="/ask" className={({ isActive }) => topLink(isActive)}>
+              Ask
+            </NavLink>
+          )}
           <NavLink to="/categories" className={({ isActive }) => topLink(isActive)}>
             Categories
           </NavLink>
@@ -93,6 +100,12 @@ export function Shell({ children }: { children: ReactNode }) {
             <DocumentIcon />
             Documents
           </NavLink>
+          {questions && (
+            <NavLink to="/ask" className={({ isActive }) => sideLink(isActive)}>
+              <QuestionIcon />
+              Ask
+            </NavLink>
+          )}
           <NavLink to="/categories" className={({ isActive }) => sideLink(isActive)}>
             <FolderIcon />
             Categories

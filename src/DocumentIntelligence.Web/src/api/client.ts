@@ -1,6 +1,7 @@
 import createClient, { type Middleware } from 'openapi-fetch';
 import type { paths } from './schema';
 import type {
+  Answer,
   Category,
   CategoryRequest,
   DocumentDetails,
@@ -180,6 +181,8 @@ export function createApi(options: ApiOptions) {
 
     search: (q: string, mode: SearchMode, categoryId: string | undefined, page = 1) =>
       unwrap<SearchResponse>(client.GET('/api/search', { params: { query: { q, mode, categoryId, page } } })),
+
+    ask: (question: string) => unwrap<Answer>(client.POST('/api/questions', { body: { question, categoryId: null } })),
 
     getFeatures: () => unwrap<Features>(client.GET('/api/features')),
 

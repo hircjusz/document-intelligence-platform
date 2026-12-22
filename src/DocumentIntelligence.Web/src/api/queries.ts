@@ -13,6 +13,7 @@ export const keys = {
   hits: (id: string, q: string) => ['documents', 'item', id, 'hits', q] as const,
   categories: ['categories'] as const,
   features: ['features'] as const,
+  answer: (question: string) => ['answer', question] as const,
   search: (q: string, mode: SearchMode, categoryId: string | undefined) =>
     ['search', mode, q, categoryId ?? ''] as const,
 };
@@ -82,6 +83,21 @@ export function useSearch(q: string, mode: SearchMode, categoryId: string | unde
     placeholderData: (previous, query) => (query?.queryKey[1] === mode ? previous : undefined),
     // The API already waited and retried; exact words are one click away.
     ...(mode === 'meaning' && { retry: false }),
+  });
+}
+
+/** Each question is a paid call: never repeated on its own, and kept until sign-out for coming back from a source. */
+export function useAnswer(question: string) {
+  const api = useApi();
+  return useQuery({
+    queryKey: keys.answer(question),
+    queryFn: () => api.ask(question),
+    enabled: question.length > 0,
+    staleTime: Infinity,
+    gcTime: Infinity,
+    retry: false,
+    retryOnMount: false,
+    refetchOnReconnect: false,
   });
 }
 

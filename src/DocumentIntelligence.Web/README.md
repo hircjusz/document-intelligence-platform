@@ -45,8 +45,8 @@ Vite bakes `VITE_*` variables into the build. None of them is a secret.
 
 - `src/api/`: typed client generated from the API's OpenAPI document (`openapi-typescript` types + `openapi-fetch`), React Query hooks with polling while documents are Queued or Processing. CI fails when `openapi/v1.json` or `schema.d.ts` no longer match what the API serves; after an API change run the API in Development, then `npm run api:fetch && npm run api:generate`.
 - `src/auth/`: the two sign-in strategies behind one `Auth` interface.
-- `src/pages/`: sign-in, documents (list and details), search, categories. `src/components/`: shell (sidebar, phone top bar below 760 px, search bar, page-wide drop target), upload dialog, toasts, status stamps.
-- URLs carry the state: `/documents/{id}?status=&category=&sort=&dir=&page=&hl=`, `/search?q=&category=`, `/categories`. Static Web Apps rewrites every route to `index.html` (`public/staticwebapp.config.json`).
+- `src/pages/`: sign-in, documents (list and details), search, ask, categories. `src/components/`: shell (sidebar, phone top bar below 760 px, search bar, page-wide drop target), `questions/` (question form, answer with sources), upload dialog, toasts, status stamps.
+- URLs carry the state: `/documents/{id}?status=&category=&sort=&dir=&page=&hl=`, `/search?q=&category=`, `/ask?q=`, `/categories`. Static Web Apps rewrites every route to `index.html` (`public/staticwebapp.config.json`).
 
 ## End-to-end test
 

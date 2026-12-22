@@ -65,6 +65,13 @@ export const UploadIcon = (p: IconProps) => (
   </Icon>
 );
 
+export const QuestionIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M21 12a8 8 0 0 1-8 8H4l2-3a8 8 0 1 1 15-5z" />
+    <path d="M10.5 9.5a2.5 2.5 0 1 1 3.4 2.3c-.6.3-.9.7-.9 1.2M13 16h.01" />
+  </Icon>
+);
+
 export const MicrosoftLogo = () => (
   <svg width="18" height="18" viewBox="0 0 21 21" aria-hidden="true">
     <rect x="1" y="1" width="9" height="9" fill="#f25022" />
