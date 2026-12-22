@@ -10,10 +10,19 @@
         "tags": [
           "Search"
         ],
+        "summary": "Search documents",
+        "description": "mode=exact (the default) finds pages that contain all the words. mode=meaning finds passages close in meaning: at most the 20 best documents on one page, with match counts of 0 and no highlights. It answers 503 when it is switched off (see /api/features) or temporarily unavailable.",
         "operationId": "Search",
         "parameters": [
           {
             "name": "q",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "mode",
             "in": "query",
             "schema": {
               "type": "string"
@@ -51,6 +60,37 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/SearchResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/features": {
+      "get": {
+        "tags": [
+          "Features"
+        ],
+        "summary": "Optional features that are switched on",
+        "operationId": "GetFeatures",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeaturesResponse"
                 }
               }
             }
@@ -1074,6 +1114,18 @@
           }
         }
       },
+      "FeaturesResponse": {
+        "required": [
+          "searchByMeaning"
+        ],
+        "type": "object",
+        "properties": {
+          "searchByMeaning": {
+            "type": "boolean"
+          }
+        },
+        "description": "Optional features of this installation, so a client can hide what is switched off."
+      },
       "HttpValidationProblemDetails": {
         "type": "object",
         "properties": {
@@ -1445,6 +1497,9 @@
   "tags": [
     {
       "name": "Search"
+    },
+    {
+      "name": "Features"
     },
     {
       "name": "Documents"

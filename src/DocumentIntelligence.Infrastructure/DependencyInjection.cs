@@ -53,6 +53,7 @@ public static class DependencyInjection
         services.AddScoped<IDocumentReader, DocumentReader>();
         services.AddScoped<ICategoryRepository, CategoryRepository>();
         services.AddScoped<ISearchIndex, SqlFullTextSearchIndex>();
+        services.AddScoped<ISemanticSearchIndex, SqlSemanticSearchIndex>();
         services.AddScoped<IUploadIdempotency, UploadIdempotency>();
         services.AddScoped<IProcessingRequests, EfProcessingRequests>();
         services.AddScoped<IUnitOfWork, EfUnitOfWork>();

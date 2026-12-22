@@ -46,4 +46,28 @@ public sealed class SnippetTests
         Assert.Equal("Pierwsza strona dokumentu.", snippet.Text);
         Assert.Empty(snippet.Highlights);
     }
+
+    [Fact]
+    public void A_short_passage_is_shown_whole_without_the_text_around_it()
+    {
+        var snippet = Snippet.OfPassage("Wstęp. Najemca płaci\nczynsz. Koniec.", new TextChunk(7, 21));
+
+        Assert.Equal("Najemca płaci czynsz.", snippet.Text);
+        Assert.Empty(snippet.Highlights);
+        Assert.True(snippet.TruncatedStart);
+        Assert.True(snippet.TruncatedEnd);
+    }
+
+    [Fact]
+    public void A_long_passage_is_cut_at_a_word_boundary()
+    {
+        var text = string.Join(' ', Enumerable.Repeat("czynsz", 200));
+
+        var snippet = Snippet.OfPassage(text, new TextChunk(0, text.Length));
+
+        Assert.InRange(snippet.Text.Length, Snippet.PassageLength, Snippet.PassageLength + 20);
+        Assert.EndsWith(" czynsz", snippet.Text, StringComparison.Ordinal);
+        Assert.False(snippet.TruncatedStart);
+        Assert.True(snippet.TruncatedEnd);
+    }
 }

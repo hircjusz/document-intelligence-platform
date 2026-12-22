@@ -22,6 +22,7 @@ public static class DependencyInjection
         services.AddScoped<DocumentContent>();
         services.AddScoped<ReprocessDocument>();
         services.AddScoped<SearchService>();
+        services.AddScoped<SemanticSearchService>();
         services.AddScoped<CategoryService>();
         return services;
     }
