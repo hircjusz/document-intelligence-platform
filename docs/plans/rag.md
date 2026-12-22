@@ -107,6 +107,8 @@ Azure retail prices for Poland Central, EU data zone, read on 2026-12-22. Nothin
 
 The estimates assume about 1,100 tokens per page and 4,000 tokens in and 500 out per question; step 2 replaces them with measured numbers.
 
+Cheaper chat models exist, but they retire soon: `gpt-5-nano` ($0.055 in, $0.44 out) on 2027-02-09 and `gpt-4.1-nano` ($0.11 in, $0.44 out) on 2027-04-14. The first would save about $0.35 per 1,000 questions. `gpt-5.4-nano` costs more than `gpt-6-luna`. Step 6 checks the prices again.
+
 ## Decisions
 
 | Decision | Choice | Why |
@@ -115,7 +117,7 @@ The estimates assume about 1,100 tokens per page and 4,000 tokens in and 500 out
 | Order | Search by meaning, then answers | Answers are only as good as the retrieval under them. |
 | Search modes | Separate switch, exact words by default | Merging would break "all words must appear" (SRCH-4) and the match counts. |
 | Where embedding runs | Existing worker, database-driven loop | One path for new, old and failed pages. A queue and `Worker.Ai` can follow in Stage 2 or 3 if volume needs them. |
-| Chat model (part B) | `gpt-6-luna`, confirmed at step 6 | Cheapest current model found with an EU data zone in Poland Central and quota on the subscription; retires 2028-03-11. |
+| Chat model (part B) | `gpt-6-luna`, confirmed at step 6 | Cheapest general-purpose model found that is not about to retire, with an EU data zone in Poland Central and quota on the subscription; retires 2028-03-11. Cheaper ones are about to retire (see Cost). |
 | Libraries | `OpenAI` package only | Two calls do not need an agent framework. |
 
 ## Checked on 2026-12-22
