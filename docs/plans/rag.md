@@ -105,7 +105,7 @@ Azure retail prices for Poland Central, EU data zone, read on 2026-12-22. Nothin
 | Chat, `gpt-6-luna` (part B) | $0.12 in, $0.60 out | about $0.001 per question |
 | Vectors in Azure SQL | free offer | about 250 MB per 10,000 pages, of 32 GB |
 
-The estimates assume about 1,100 tokens per page and 4,000 tokens in and 500 out per question; step 2 replaces them with measured numbers.
+The estimates assume about 1,100 tokens per page and 4,000 tokens in and 500 out per question. Measured in step 2: Polish text has about 2.5 characters per token, so 1,100 tokens are about 2,800 characters of page text. Step 6 measures the question.
 
 Cheaper chat models exist, but they retire soon: `gpt-5-nano` ($0.055 in, $0.44 out) on 2027-02-09 and `gpt-4.1-nano` ($0.11 in, $0.44 out) on 2027-04-14. The first would save about $0.35 per 1,000 questions. `gpt-5.4-nano` costs more than `gpt-6-luna`. Step 6 checks the prices again.
 
@@ -143,8 +143,8 @@ Chat history, streaming answers, field extraction and AI classification, Cosmos 
 
 | Step | Status |
 |---|---|
-| 1. Azure OpenAI resource | in progress |
-| 2. Embedding adapter and quality check | not started |
+| 1. Azure OpenAI resource | done (2026-12-22) |
+| 2. Embedding adapter and quality check | in review; right passage in the top 5 for 29 of 30 questions, first for 26 (2026-12-22) |
 | 3. Store embeddings | not started |
 | 4. Search API | not started |
 | 5. Search in the panel | not started |
