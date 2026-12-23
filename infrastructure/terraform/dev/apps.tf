@@ -47,10 +47,14 @@ locals {
   }
 
   api_env = merge(local.common_env, local.identity_env.api, {
-    AzureAd__ClientId       = var.api_client_id
-    Access__AllowedUsers    = join(",", var.allowed_users)
-    Answers__Model          = azurerm_cognitive_deployment.answers.name
-    Cors__AllowedOrigins__0 = "https://${azurerm_static_web_app.panel.default_host_name}"
+    AzureAd__ClientId                     = var.api_client_id
+    Access__AllowedUsers                  = join(",", var.allowed_users)
+    Answers__Model                        = azurerm_cognitive_deployment.answers.name
+    Chat__Cosmos__Endpoint                = azurerm_cosmosdb_account.this.endpoint
+    Chat__Cosmos__DatabaseName            = azurerm_cosmosdb_sql_database.this.name
+    Chat__Cosmos__ContainerName           = azurerm_cosmosdb_sql_container.chats.name
+    Chat__Cosmos__ManagedIdentityClientId = azurerm_user_assigned_identity.api.client_id
+    Cors__AllowedOrigins__0               = "https://${azurerm_static_web_app.panel.default_host_name}"
     }, var.panel_custom_domain == null ? {} : {
     Cors__AllowedOrigins__1 = "https://${var.panel_custom_domain}"
   })

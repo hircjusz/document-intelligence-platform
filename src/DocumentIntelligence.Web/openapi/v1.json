@@ -644,6 +644,163 @@
         }
       }
     },
+    "/api/chats": {
+      "post": {
+        "tags": [
+          "Chats"
+        ],
+        "summary": "Ask a question in a chat",
+        "description": "Starts a chat, or continues one when chatId is given: the question can then refer to earlier ones. Answers from all documents or, with documentId, only from that one, and names the pages it used. The answer is null when the documents do not hold it. Answers are generated: check them against the sources. Chat questions count towards the same hourly limit as single questions. It answers 400 when the question is invalid, a safety filter blocks it or the chat is full, and 503 when the chat is switched off (see /api/features) or temporarily unavailable.",
+        "operationId": "AskInChat",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChatRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatReplyResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "Chats"
+        ],
+        "summary": "The user's latest chats",
+        "description": "At most 20, newest first. A chat is deleted 30 days after its last question.",
+        "operationId": "ListChats",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ChatSummaryResponse"
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/chats/{id}": {
+      "get": {
+        "tags": [
+          "Chats"
+        ],
+        "summary": "One chat with its questions and answers",
+        "operationId": "GetChat",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/categories": {
       "get": {
         "tags": [
@@ -942,6 +1099,141 @@
           }
         }
       },
+      "ChatReplyResponse": {
+        "required": [
+          "chatId",
+          "turn"
+        ],
+        "type": "object",
+        "properties": {
+          "chatId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "turn": {
+            "$ref": "#/components/schemas/ChatTurnResponse"
+          }
+        }
+      },
+      "ChatRequest": {
+        "required": [
+          "question",
+          "chatId",
+          "documentId"
+        ],
+        "type": "object",
+        "properties": {
+          "question": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "chatId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "documentId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          }
+        },
+        "description": "Without ChatId a chat is started; without DocumentId the answer can come from all documents."
+      },
+      "ChatResponse": {
+        "required": [
+          "id",
+          "title",
+          "updatedAt",
+          "turns"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "turns": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChatTurnResponse"
+            }
+          }
+        }
+      },
+      "ChatSummaryResponse": {
+        "required": [
+          "id",
+          "title",
+          "updatedAt",
+          "questions"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "questions": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "ChatTurnResponse": {
+        "required": [
+          "question",
+          "documentId",
+          "answer",
+          "sources"
+        ],
+        "type": "object",
+        "properties": {
+          "question": {
+            "type": "string"
+          },
+          "documentId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "answer": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AnswerSourceResponse"
+            }
+          }
+        },
+        "description": "A question and its answer. Answer is null, and Sources empty, when the documents do not answer it."
+      },
       "DocumentCategoryResponse": {
         "required": [
           "id",
@@ -1231,7 +1523,8 @@
       "FeaturesResponse": {
         "required": [
           "searchByMeaning",
-          "questions"
+          "questions",
+          "chat"
         ],
         "type": "object",
         "properties": {
@@ -1239,6 +1532,9 @@
             "type": "boolean"
           },
           "questions": {
+            "type": "boolean"
+          },
+          "chat": {
             "type": "boolean"
           }
         },
@@ -1646,6 +1942,9 @@
     },
     {
       "name": "Documents"
+    },
+    {
+      "name": "Chats"
     },
     {
       "name": "Categories"

@@ -130,8 +130,8 @@ public sealed class SemanticSearchEndpointsTests : IAsyncLifetime
         await using var host = new ApiTestHost(_database);
         using var client = host.CreateClient();
 
-        Assert.Equal(new FeaturesResponse(false, false), await client.GetFromJsonAsync<FeaturesResponse>("/api/features", Cancellation));
-        Assert.Equal(new FeaturesResponse(true, false), await _client.GetFromJsonAsync<FeaturesResponse>("/api/features", Cancellation));
+        Assert.Equal(new FeaturesResponse(false, false, false), await client.GetFromJsonAsync<FeaturesResponse>("/api/features", Cancellation));
+        Assert.Equal(new FeaturesResponse(true, false, false), await _client.GetFromJsonAsync<FeaturesResponse>("/api/features", Cancellation));
         using var response = await client.GetAsync(new Uri("/api/search?mode=meaning&q=czynsz", UriKind.Relative), Cancellation);
         Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
     }

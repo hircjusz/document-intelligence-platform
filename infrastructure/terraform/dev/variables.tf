@@ -178,6 +178,24 @@ variable "answer_capacity" {
   default     = 30
 }
 
+variable "cosmos_free_tier" {
+  description = "Use the Azure Cosmos DB free tier (one account per subscription, fixed when the account is created)."
+  type        = bool
+  default     = true
+}
+
+variable "cosmos_throughput" {
+  description = "Request units per second of the chat database and limit of the whole account; the free tier covers 1000."
+  type        = number
+  default     = 1000
+}
+
+variable "chat_retention_days" {
+  description = "Days after its last question until a chat is deleted (the panel and the API say 30)."
+  type        = number
+  default     = 30
+}
+
 variable "api_cpu" {
   description = "vCPU of an API replica."
   type        = number

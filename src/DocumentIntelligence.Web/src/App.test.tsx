@@ -423,6 +423,144 @@ describe('ask', () => {
   });
 });
 
+describe('chat', () => {
+  const chatId = 'c-1';
+  const turn = (question: string, answer: string | null, documentId: string | null = null) => ({
+    question,
+    documentId,
+    answer,
+    sources: answer
+      ? [
+          {
+            documentId: 'd-1',
+            title: 'Umowa najmu',
+            page: 3,
+            excerpt: { text: 'Kaucja', highlights: [], truncatedStart: false, truncatedEnd: false },
+          },
+        ]
+      : [],
+  });
+  const chatApi = (reply: (body: { question: string }) => unknown, chat = true) => {
+    const bodies: unknown[] = [];
+    const api = fakeFetch(
+      workspace([invoice], (call) => {
+        if (call.path === '/api/features') return { searchByMeaning: true, questions: true, chat };
+        if (call.path === '/api/chats' && call.method === 'GET')
+          return [{ id: chatId, title: 'Jaka kaucja?', updatedAt: '2026-12-01T10:00:00Z', questions: 2 }];
+        if (call.path === `/api/chats/${chatId}`)
+          return {
+            id: chatId,
+            title: 'Jaka kaucja?',
+            updatedAt: '2026-12-01T10:00:00Z',
+            turns: [turn('Jaka kaucja?', '4000 zł')],
+          };
+        return undefined;
+      }),
+    );
+    // The body can only be read asynchronously, so POST is answered here.
+    const fetch = (async (input: Request) => {
+      if (input.method !== 'POST' || !input.url.endsWith('/api/chats')) return api.fetch(input);
+      const body = (await input.json()) as { question: string };
+      bodies.push(body);
+      const result = await reply(body);
+      return result instanceof Response ? result : Response.json(result);
+    }) as typeof globalThis.fetch;
+    return { fetch, bodies };
+  };
+  const openChat = async () => userEvent.click(await screen.findByRole('button', { name: 'Chat' }));
+  const ask = (text: string) => userEvent.type(screen.getByLabelText('Your question'), `${text}{Enter}`);
+
+  it('keeps asking in the same chat, links the pages and survives closing', async () => {
+    const api = chatApi(({ question }) => ({ chatId, turn: turn(question, `Odpowiedź: ${question}`) }));
+    renderApp(api.fetch);
+
+    await openChat();
+    expect(screen.getByLabelText('Your question')).toHaveFocus();
+    await ask('Jaka kaucja?');
+    expect(await screen.findByText('Odpowiedź: Jaka kaucja?')).toBeInTheDocument();
+    await ask('A kiedy zwrot?');
+    expect(await screen.findByText('Odpowiedź: A kiedy zwrot?')).toBeInTheDocument();
+    expect(api.bodies).toEqual([
+      { question: 'Jaka kaucja?', chatId: null, documentId: null },
+      { question: 'A kiedy zwrot?', chatId, documentId: null },
+    ]);
+    expect(screen.getAllByRole('link', { name: 'Umowa najmu page 3' })[0]).toHaveAttribute(
+      'href',
+      '/documents/d-1?at=3',
+    );
+
+    await userEvent.keyboard('{Escape}');
+    expect(screen.getByRole('button', { name: 'Chat' })).toHaveFocus();
+    await openChat();
+    expect(screen.getByText('Odpowiedź: Jaka kaucja?')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'New chat' }));
+    expect(screen.queryByText('Odpowiedź: Jaka kaucja?')).not.toBeInTheDocument();
+  });
+
+  it('answers only from the open document', async () => {
+    const api = chatApi(({ question }) => ({ chatId, turn: turn(question, null, 'd-1') }));
+    renderApp(api.fetch, { path: '/documents/d-1' });
+
+    await openChat();
+    const chat = screen.getByRole('complementary', { name: 'Chat' });
+    await waitFor(() => expect(chat).toHaveTextContent('Answers only from Faktura FV 118'));
+    await ask('Jaka kaucja?');
+
+    expect(await screen.findByText('Not found in this document.')).toBeInTheDocument();
+    expect(api.bodies).toEqual([{ question: 'Jaka kaucja?', chatId: null, documentId: 'd-1' }]);
+  });
+
+  it('gives a failed question back', async () => {
+    const api = chatApi(() => new Response(null, { status: 503 }));
+    renderApp(api.fetch);
+
+    await openChat();
+    await ask('Jaka kaucja?');
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('could not be answered right now');
+    expect(screen.getByLabelText('Your question')).toHaveValue('Jaka kaucja?');
+    expect(api.bodies).toHaveLength(1);
+  });
+
+  it('leaves a late answer out of a new chat', async () => {
+    let answer: (reply: unknown) => void;
+    const api = chatApi(() => new Promise((resolve) => (answer = resolve)));
+    renderApp(api.fetch);
+
+    await openChat();
+    await ask('Jaka kaucja?');
+    await waitFor(() => expect(api.bodies).toHaveLength(1));
+    await userEvent.click(screen.getByRole('button', { name: 'New chat' }));
+    answer!({ chatId, turn: turn('Jaka kaucja?', '4000 zł') });
+
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(screen.queryByText('4000 zł')).not.toBeInTheDocument();
+    expect(screen.getByText('Ask about your documents')).toBeInTheDocument();
+  });
+
+  it('continues an earlier chat', async () => {
+    const api = chatApi(({ question }) => ({ chatId, turn: turn(question, 'W 30 dni') }));
+    renderApp(api.fetch);
+
+    await openChat();
+    await userEvent.click(screen.getByRole('button', { name: 'Earlier chats' }));
+    await userEvent.click(await screen.findByRole('button', { name: /Jaka kaucja\?.*2 questions/ }));
+    expect(await screen.findByText('4000 zł')).toBeInTheDocument();
+    await ask('A kiedy zwrot?');
+
+    expect(await screen.findByText('W 30 dni')).toBeInTheDocument();
+    expect(screen.getByText('4000 zł')).toBeInTheDocument();
+    expect(api.bodies).toEqual([{ question: 'A kiedy zwrot?', chatId, documentId: null }]);
+  });
+
+  it('is hidden when the feature is off', async () => {
+    renderApp(chatApi(() => undefined, false).fetch);
+
+    expect((await screen.findAllByRole('link', { name: 'Ask' }))[0]).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Chat' })).not.toBeInTheDocument();
+  });
+});
+
 describe('categories', () => {
   it('shows a duplicate name error inline', async () => {
     const problem = {

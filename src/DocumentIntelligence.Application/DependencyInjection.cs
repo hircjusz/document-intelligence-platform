@@ -1,4 +1,5 @@
 using DocumentIntelligence.Application.Categories;
+using DocumentIntelligence.Application.Chats;
 using DocumentIntelligence.Application.Classification;
 using DocumentIntelligence.Application.Documents;
 using DocumentIntelligence.Application.Documents.Processing;
@@ -25,6 +26,7 @@ public static class DependencyInjection
         services.AddScoped<SearchService>();
         services.AddScoped<SemanticSearchService>();
         services.AddScoped<QuestionService>();
+        services.AddScoped<ChatService>();
         services.AddScoped<CategoryService>();
         return services;
     }

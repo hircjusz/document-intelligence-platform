@@ -1,6 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useApi } from './ApiContext';
-import type { DocumentList, DocumentStatus, ListParams, SearchMode } from './types';
+import type { Chat, ChatRequest, DocumentList, DocumentStatus, ListParams, SearchMode } from './types';
 
 /** How often lists and details refresh while a document is Queued or Processing (DOC-6). */
 export const POLL_MS = 3000;
@@ -13,6 +13,8 @@ export const keys = {
   hits: (id: string, q: string) => ['documents', 'item', id, 'hits', q] as const,
   categories: ['categories'] as const,
   features: ['features'] as const,
+  chats: ['chats'] as const,
+  chat: (id: string) => ['chat', id] as const,
   answer: (question: string) => ['answer', question] as const,
   search: (q: string, mode: SearchMode, categoryId: string | undefined) =>
     ['search', mode, q, categoryId ?? ''] as const,
@@ -98,6 +100,47 @@ export function useAnswer(question: string) {
     retry: false,
     retryOnMount: false,
     refetchOnReconnect: false,
+  });
+}
+
+/** The user's latest chats, read again each time the list is opened. */
+export function useChats() {
+  const api = useApi();
+  return useQuery({ queryKey: keys.chats, queryFn: () => api.listChats(), staleTime: 0 });
+}
+
+/** One chat with its turns. Answers are added by useAskInChat, so it is loaded only when opened from the list. */
+export function useChatTurns(id: string | null) {
+  const api = useApi();
+  return useQuery({
+    queryKey: keys.chat(id ?? ''),
+    queryFn: () => api.getChat(id!),
+    enabled: !!id,
+    staleTime: Infinity,
+  });
+}
+
+/** Drops the copy of a chat, so opening it shows questions asked in another tab too. */
+export function useForgetChat() {
+  const client = useQueryClient();
+  return (id: string) => client.removeQueries({ queryKey: keys.chat(id) });
+}
+
+/** Asks in a chat, or starts one. A paid call, never repeated on its own. */
+export function useAskInChat() {
+  const api = useApi();
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (request: ChatRequest) => api.askInChat(request),
+    onSuccess: ({ chatId, turn }, request) => {
+      client.setQueryData<Chat>(keys.chat(chatId), (chat) => {
+        if (chat) return { ...chat, turns: [...chat.turns, turn] };
+        // A chat that was left and dropped meanwhile is loaded whole when it is opened again.
+        return request.chatId
+          ? undefined
+          : { id: chatId, title: turn.question, updatedAt: new Date().toISOString(), turns: [turn] };
+      });
+    },
   });
 }
 

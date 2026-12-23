@@ -23,6 +23,7 @@ Resources of `rg-docintel-dev` (region Poland Central unless noted):
 | SQL logical server | `sql-docintel-dev-97584f` | Entra-only authentication, admin `docintel-sql-admins`; firewall: Azure services only |
 | SQL database | `DocumentIntelligence` | free offer (GP_S_Gen5_2, 32 GB), `AutoPause` when the monthly allowance runs out |
 | Azure OpenAI account | `oai-docintel-dev-97584f` | S0 (pay per token), key access disabled; deployment `text-embedding-3-small`, `DataZoneStandard` (EU), 100K tokens per minute ([ADR 0017](../adr/0017-azure-openai-embeddings-in-azure-sql.md)) |
+| Azure Cosmos DB account | `cosmos-docintel-dev-97584f` | Free tier (one per subscription), throughput capped at 1,000 RU/s, keys disabled; database `docintel`, container `chats`, items deleted after 30 days ([ADR 0020](../adr/0020-chats-in-cosmos-db.md)) |
 | Managed identities | `id-docintel-api`, `id-docintel-worker-ocr` | user-assigned, roles below |
 | Container Apps environment | `cae-docintel-dev` | built-in Consumption workload profile only (per-second billing, scale to zero), logs to Log Analytics |
 | Container app | `ca-docintel-api` | external ingress on 8080, 0.5 vCPU / 1 GiB, 0–2 replicas |
@@ -41,6 +42,7 @@ SKUs and sizes are variables in `infrastructure/terraform/dev/variables.tf` with
 | `id-docintel-worker-ocr` | Storage Blob Data Reader | container `documents` |
 | `id-docintel-worker-ocr` | Azure Service Bus Data Receiver (also for the KEDA rule) | queue `document-processing` |
 | `id-docintel-api`, `id-docintel-worker-ocr` | Cognitive Services OpenAI User | Azure OpenAI account |
+| `id-docintel-api` | Cosmos DB Built-in Data Contributor (a role of Cosmos DB, not Azure RBAC) | container `chats` |
 | owner | Cognitive Services OpenAI User (local quality checks) | `rg-docintel-dev` |
 | `docintel-github-deploy` | Contributor | `rg-docintel-dev` |
 | `docintel-github-deploy` | Role Based Access Control Administrator, with a condition: only the app data roles above, only for service principals | `rg-docintel-dev` |
@@ -52,7 +54,7 @@ Database users for the two app identities (`db_datareader`, `db_datawriter`) are
 
 ### Container app configuration
 
-The apps get endpoints and their identity's client ID as plain environment variables, never keys or connection strings: `Storage__Blob__ServiceUri`, `Messaging__ServiceBus__FullyQualifiedNamespace`, `Sql__Server`, `Sql__Database`, `Embeddings__Endpoint`, `Embeddings__Model`, the matching `*__ManagedIdentityClientId`, `APPLICATIONINSIGHTS_CONNECTION_STRING` with `AzureMonitor__ManagedIdentityClientId`; the API also `AzureAd__ClientId`, `Access__AllowedUsers` and `Cors__AllowedOrigins__0` (the Static Web App origin). The only secret is the GHCR pull token (`ghcr-pull-token`, ADR 0009), and only when `TF_VAR_ghcr_pull_token` is set.
+The apps get endpoints and their identity's client ID as plain environment variables, never keys or connection strings: `Storage__Blob__ServiceUri`, `Messaging__ServiceBus__FullyQualifiedNamespace`, `Sql__Server`, `Sql__Database`, `Embeddings__Endpoint`, `Embeddings__Model`, `Chat__Cosmos__Endpoint` (API only), the matching `*__ManagedIdentityClientId`, `APPLICATIONINSIGHTS_CONNECTION_STRING` with `AzureMonitor__ManagedIdentityClientId`; the API also `AzureAd__ClientId`, `Access__AllowedUsers` and `Cors__AllowedOrigins__0` (the Static Web App origin). The only secret is the GHCR pull token (`ghcr-pull-token`, ADR 0009), and only when `TF_VAR_ghcr_pull_token` is set.
 
 Terraform creates each app with a placeholder image (`mcr.microsoft.com/dotnet/samples:aspnetapp`) and then ignores the image: the **Deploy** workflow rolls out `ghcr.io/hircjusz/document-intelligence-*:sha-<commit>`. Both apps have HTTP probes on port 8080: liveness `/health/live`, readiness `/health/ready` (every 30 s, up to 10 failures, so a replica waits for a paused free database to resume).
 
@@ -161,6 +163,7 @@ cd ../entra-id && terraform destroy -var "tenant_id=<tenant>"   # client IDs cha
 | Storage (LRS, Hot) | cents for a few GB |
 | Log Analytics / Application Insights | 0 within 5 GB/month free ingestion; capped at 0.5 GB/day |
 | Azure OpenAI (checked 2026-12-22) | 0; about 0.022 USD per 1M tokens embedded |
+| Azure Cosmos DB | 0 (free tier) |
 | Managed identities, role assignments, Entra objects | 0 |
 
 Prices change; check the Azure pricing pages before a long-running deployment.

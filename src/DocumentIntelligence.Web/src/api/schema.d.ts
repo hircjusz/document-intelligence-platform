@@ -209,6 +209,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/chats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The user's latest chats
+         * @description At most 20, newest first. A chat is deleted 30 days after its last question.
+         */
+        get: operations["ListChats"];
+        put?: never;
+        /**
+         * Ask a question in a chat
+         * @description Starts a chat, or continues one when chatId is given: the question can then refer to earlier ones. Answers from all documents or, with documentId, only from that one, and names the pages it used. The answer is null when the documents do not hold it. Answers are generated: check them against the sources. Chat questions count towards the same hourly limit as single questions. It answers 400 when the question is invalid, a safety filter blocks it or the chat is full, and 503 when the chat is switched off (see /api/features) or temporarily unavailable.
+         */
+        post: operations["AskInChat"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/chats/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One chat with its questions and answers */
+        get: operations["GetChat"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/categories": {
         parameters: {
             query?: never;
@@ -285,6 +326,44 @@ export interface components {
             isBuiltIn: boolean;
             /** Format: int32 */
             documentCount: number;
+        };
+        ChatReplyResponse: {
+            /** Format: uuid */
+            chatId: string;
+            turn: components["schemas"]["ChatTurnResponse"];
+        };
+        /** @description Without ChatId a chat is started; without DocumentId the answer can come from all documents. */
+        ChatRequest: {
+            question: null | string;
+            /** Format: uuid */
+            chatId: null | string;
+            /** Format: uuid */
+            documentId: null | string;
+        };
+        ChatResponse: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            /** Format: date-time */
+            updatedAt: string;
+            turns: components["schemas"]["ChatTurnResponse"][];
+        };
+        ChatSummaryResponse: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            /** Format: date-time */
+            updatedAt: string;
+            /** Format: int32 */
+            questions: number;
+        };
+        /** @description A question and its answer. Answer is null, and Sources empty, when the documents do not answer it. */
+        ChatTurnResponse: {
+            question: string;
+            /** Format: uuid */
+            documentId: null | string;
+            answer: null | string;
+            sources: components["schemas"]["AnswerSourceResponse"][];
         };
         /** @description Source is "auto" (detected) or "user" (chosen by a user); confidence only for "auto". */
         DocumentCategoryResponse: {
@@ -364,6 +443,7 @@ export interface components {
         FeaturesResponse: {
             searchByMeaning: boolean;
             questions: boolean;
+            chat: boolean;
         };
         HttpValidationProblemDetails: {
             type?: null | string;
@@ -904,6 +984,135 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    ListChats: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatSummaryResponse"][];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    AskInChat: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChatRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatReplyResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetChat: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
             };
         };
     };

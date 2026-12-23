@@ -97,8 +97,8 @@ public sealed class QuestionEndpointsTests : IAsyncLifetime
         await using var host = new ApiTestHost(_database) { Embedder = _embedder };
         using var client = host.CreateClient();
 
-        Assert.Equal(new FeaturesResponse(true, false), await client.GetFromJsonAsync<FeaturesResponse>("/api/features", Cancellation));
-        Assert.Equal(new FeaturesResponse(true, true), await _client.GetFromJsonAsync<FeaturesResponse>("/api/features", Cancellation));
+        Assert.Equal(new FeaturesResponse(true, false, false), await client.GetFromJsonAsync<FeaturesResponse>("/api/features", Cancellation));
+        Assert.Equal(new FeaturesResponse(true, true, false), await _client.GetFromJsonAsync<FeaturesResponse>("/api/features", Cancellation));
         using var response = await PostAsync(client, "Jaka kaucja?");
         Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
     }

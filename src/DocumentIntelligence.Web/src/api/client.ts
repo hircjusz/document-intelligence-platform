@@ -4,6 +4,10 @@ import type {
   Answer,
   Category,
   CategoryRequest,
+  Chat,
+  ChatReply,
+  ChatRequest,
+  ChatSummary,
   DocumentDetails,
   DocumentList,
   DocumentSearch,
@@ -183,6 +187,10 @@ export function createApi(options: ApiOptions) {
       unwrap<SearchResponse>(client.GET('/api/search', { params: { query: { q, mode, categoryId, page } } })),
 
     ask: (question: string) => unwrap<Answer>(client.POST('/api/questions', { body: { question, categoryId: null } })),
+
+    askInChat: (body: ChatRequest) => unwrap<ChatReply>(client.POST('/api/chats', { body })),
+    listChats: () => unwrap<ChatSummary[]>(client.GET('/api/chats')),
+    getChat: (id: string) => unwrap<Chat>(client.GET('/api/chats/{id}', byId(id))),
 
     getFeatures: () => unwrap<Features>(client.GET('/api/features')),
 

@@ -2,6 +2,7 @@ import { useRef, useState, type DragEvent, type ReactNode } from 'react';
 import { NavLink, useLocation } from 'react-router';
 import { useFeatures } from '../api/queries';
 import { initialsOf, useAuth } from '../auth/auth';
+import { ChatDrawer } from './chat/ChatDrawer';
 import { DocumentIcon, FolderIcon, LogoMark, QuestionIcon, UploadIcon } from './icons';
 import { SearchBar } from './SearchBar';
 import { useUpload } from './upload';
@@ -15,7 +16,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const auth = useAuth();
   const openUpload = useUpload();
   const location = useLocation();
-  const questions = useFeatures().data?.questions;
+  const { questions, chat } = useFeatures().data ?? {};
   const [dragging, setDragging] = useState(false);
   const depth = useRef(0);
   const user = auth.user!;
@@ -55,7 +56,8 @@ export function Shell({ children }: { children: ReactNode }) {
     `flex h-11 items-center rounded-lg px-2.5 text-sm font-medium whitespace-nowrap ${active ? 'bg-white text-ink' : 'text-[#e8e5dc]'}`;
 
   return (
-    <div className="flex min-h-screen flex-col md:flex-row" {...drag}>
+    // On phones the open chat replaces the page, which must not take focus behind it.
+    <div className="flex min-h-screen flex-col max-md:has-[>#chat]:invisible md:flex-row" {...drag}>
       <a
         href="#main"
         className="sr-only z-50 rounded-lg bg-white px-3 py-2 focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
@@ -131,7 +133,10 @@ export function Shell({ children }: { children: ReactNode }) {
         </div>
       </aside>
 
-      <main id="main" className="relative flex min-w-0 flex-1 flex-col gap-5 px-8 pt-6 pb-8 max-md:p-4">
+      <main
+        id="main"
+        className={`relative flex min-w-0 flex-1 flex-col gap-5 px-8 pt-6 max-md:px-4 max-md:pt-4 ${chat ? 'pb-24' : 'pb-8 max-md:pb-4'}`}
+      >
         <div className="flex flex-wrap items-center gap-3">
           <SearchBar />
           <button type="button" onClick={() => openUpload()} className="btn-primary">
@@ -149,6 +154,7 @@ export function Shell({ children }: { children: ReactNode }) {
         )}
         {children}
       </main>
+      {chat && <ChatDrawer />}
     </div>
   );
 }

@@ -44,9 +44,11 @@ internal static class Layers
     public static readonly string[] EngineAndVendorNamespaces =
     [
         "Azure",
+        "Microsoft.Agents",
         "Microsoft.Azure",
         "Microsoft.Data.SqlClient",
         "Microsoft.EntityFrameworkCore",
+        "Microsoft.Extensions.AI",
         "OpenAI",
         "Tesseract",
     ];

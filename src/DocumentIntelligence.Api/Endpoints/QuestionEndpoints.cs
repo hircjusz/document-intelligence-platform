@@ -12,7 +12,8 @@ internal static class QuestionEndpoints
     /// <summary>Questions per user and hour. Counted in each API replica separately.</summary>
     public const int PerHour = 60;
 
-    private const string RateLimitPolicy = "questions";
+    /// <summary>One limit for single questions and chats.</summary>
+    public const string RateLimitPolicy = "questions";
 
     public static IServiceCollection AddQuestionRateLimit(this IServiceCollection services) =>
         services.AddRateLimiter(options =>

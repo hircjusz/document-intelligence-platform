@@ -13,10 +13,11 @@ namespace DocumentIntelligence.Infrastructure.Search;
 internal sealed class SqlPassageSearch(DocumentIntelligenceDbContext context) : IPassageSearch
 {
     private const string VisibleDocument =
-        "d.IsDeleted = 0 AND d.Status = @completed AND (@categoryId IS NULL OR d.CategoryId = @categoryId)";
+        "d.IsDeleted = 0 AND d.Status = @completed AND (@categoryId IS NULL OR d.CategoryId = @categoryId) " +
+        "AND (@documentId IS NULL OR d.Id = @documentId)";
 
     public async Task<IReadOnlyList<Passage>> FindByMeaningAsync(
-        ReadOnlyMemory<float> question, string model, Guid? categoryId, int take, CancellationToken cancellationToken)
+        ReadOnlyMemory<float> question, string model, Guid? categoryId, Guid? documentId, int take, CancellationToken cancellationToken)
     {
         var rows = await context.Database
             .SqlQueryRaw<ChunkRow>(
@@ -37,14 +38,14 @@ internal sealed class SqlPassageSearch(DocumentIntelligenceDbContext context) : 
                 """,
                 [new SqlParameter("@question", new SqlVector<float>(question)),
                     new SqlParameter("@model", SqlDbType.NVarChar, 100) { Value = model },
-                    .. CommonParameters(categoryId, take)])
+                    .. CommonParameters(categoryId, documentId, take)])
             .ToListAsync(cancellationToken);
         return [.. rows.Select(r => new Passage(
             new PassagePage(r.PageId, r.DocumentId, r.Title, r.PageNumber, r.Text), new TextChunk(r.Start, r.Length)))];
     }
 
     public async Task<IReadOnlyList<PassagePage>> FindByWordsAsync(
-        string fullTextCondition, Guid? categoryId, int take, CancellationToken cancellationToken) =>
+        string fullTextCondition, Guid? categoryId, Guid? documentId, int take, CancellationToken cancellationToken) =>
         await context.Database
             .SqlQueryRaw<PassagePage>(
                 $"""
@@ -56,13 +57,14 @@ internal sealed class SqlPassageSearch(DocumentIntelligenceDbContext context) : 
                 ORDER BY ft.[RANK] DESC, p.Id
                 """,
                 [new SqlParameter("@condition", SqlDbType.NVarChar, 4000) { Value = fullTextCondition },
-                    .. CommonParameters(categoryId, take)])
+                    .. CommonParameters(categoryId, documentId, take)])
             .ToListAsync(cancellationToken);
 
-    private static SqlParameter[] CommonParameters(Guid? categoryId, int take) =>
+    private static SqlParameter[] CommonParameters(Guid? categoryId, Guid? documentId, int take) =>
     [
         new("@completed", SqlDbType.NVarChar, 20) { Value = nameof(DocumentStatus.Completed) },
         new("@categoryId", SqlDbType.UniqueIdentifier) { Value = (object?)categoryId ?? DBNull.Value },
+        new("@documentId", SqlDbType.UniqueIdentifier) { Value = (object?)documentId ?? DBNull.Value },
         new("@take", SqlDbType.Int) { Value = take },
     ];
 

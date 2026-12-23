@@ -28,6 +28,11 @@
     <PackageVersion Include="Azure.Storage.Blobs" Version="12.30.2" />
     <!-- Azure OpenAI through its /openai/v1/ endpoint (ADR 0017). -->
     <PackageVersion Include="OpenAI" Version="2.15.0" />
+    <!-- The chat agent (ADR 0019). 1.29.0 needs Microsoft.Extensions 11, so it waits for .NET 11. -->
+    <PackageVersion Include="Microsoft.Agents.AI.OpenAI" Version="1.28.0" />
+    <PackageVersion Include="Microsoft.Azure.Cosmos" Version="3.65.0" />
+    <!-- Required by Microsoft.Azure.Cosmos, which refuses to build without a direct reference. -->
+    <PackageVersion Include="Newtonsoft.Json" Version="13.0.4" />
   </ItemGroup>
   <ItemGroup Label="Data">
     <PackageVersion Include="Microsoft.EntityFrameworkCore.SqlServer" Version="10.0.16" />

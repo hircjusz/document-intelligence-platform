@@ -52,6 +52,7 @@ app.MapUploadEndpoints();
 app.MapDocumentEndpoints();
 app.MapSearchEndpoints();
 app.MapQuestionEndpoints();
+app.MapChatEndpoints();
 app.MapCategoryEndpoints();
 app.MapFeatureEndpoints();
 

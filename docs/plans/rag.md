@@ -137,6 +137,8 @@ Cheaper chat models exist, but they retire soon: `gpt-5-nano` ($0.055 in, $0.44 
 
 ## Not in this plan
 
+The chat with stored history came afterwards: ADR 0019 and ADR 0020.
+
 Chat history, streaming answers, field extraction and AI classification, Cosmos DB, Redis, Azure AI Search, a vector index.
 
 ## Progress
