@@ -62,6 +62,18 @@ services:
       sqlserver:
         condition: service_healthy
 
+  # Azure Cosmos DB emulator: chats (ADR 0020). In a profile of its own, because the chat also needs
+  # the real Azure OpenAI account. The client accepts its self-signed certificate through the
+  # connection string (CLAUDE.md, "Local stack"). Data is gone when the container is removed.
+  cosmos:
+    profiles: [chat]
+    image: mcr.microsoft.com/cosmosdb/linux/azure-cosmos-emulator:vnext-EN20261123
+    command: ["--protocol", "https"]
+    environment:
+      ENABLE_TELEMETRY: "false"
+    ports:
+      - "127.0.0.1:${COSMOS_PORT:-8091}:8081"
+
   # Applies the EF Core migrations to the DocumentIntelligence database and exits.
   migrations:
     profiles: [app]

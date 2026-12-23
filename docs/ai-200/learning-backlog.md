@@ -22,8 +22,8 @@ Status: `todo`, `doing`, `done`.
 
 | Skill | How it is practised | Stage | Status |
 |---|---|---|---|
-| Cosmos DB for NoSQL: SDK, queries | Processing timeline / audit store | 3 | todo |
-| Cosmos DB: indexing policies, consistency, RU optimisation | Tune the timeline container | 3 | todo |
+| Cosmos DB for NoSQL: SDK, queries | Chat history (ADR 0020): point reads, a query in one partition, patch, TTL; later the processing timeline / audit store | 3 | doing |
+| Cosmos DB: indexing policies, consistency, RU optimisation | Chat container: turns left out of the index, session consistency, throughput capped at the free tier; later the timeline container | 3 | doing |
 | Cosmos DB: embeddings and vector similarity search | Lab or comparison against Azure SQL vector | 3 | todo |
 | Cosmos DB: change feed processor | Indexing worker consumes the timeline change feed | 3 | todo |
 | Azure Database for PostgreSQL (SDK, schema, indexing, pgvector, RAG, connection optimisation) | **Lab only.** The product uses Azure SQL (ADR 0003); the same RAG feature is rebuilt in a throwaway PostgreSQL + pgvector lab to cover the exam. Concepts map to Azure SQL `vector` work in Stage 3. | 3 (lab) | todo |

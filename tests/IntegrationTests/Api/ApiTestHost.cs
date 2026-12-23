@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using DocumentIntelligence.Application.Chats;
 using DocumentIntelligence.Application.Documents;
 using DocumentIntelligence.Application.Questions;
 using DocumentIntelligence.Application.Search;
@@ -34,6 +35,11 @@ public sealed class ApiTestHost(SqlServerDatabase database) : WebApplicationFact
     /// <summary>Null leaves questions off, as without an answering service.</summary>
     public IAnswerWriter? AnswerWriter { get; init; }
 
+    /// <summary>Null leaves the chat off, like a missing <see cref="ChatStore"/>.</summary>
+    public IChatAgent? ChatAgent { get; init; }
+
+    public IChatStore? ChatStore { get; init; }
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseSetting($"ConnectionStrings:{DependencyInjection.ConnectionStringName}", database.ConnectionString);
@@ -50,6 +56,16 @@ public sealed class ApiTestHost(SqlServerDatabase database) : WebApplicationFact
             if (AnswerWriter is not null)
             {
                 services.AddSingleton(AnswerWriter);
+            }
+
+            if (ChatAgent is not null)
+            {
+                services.AddSingleton(ChatAgent);
+            }
+
+            if (ChatStore is not null)
+            {
+                services.AddSingleton(ChatStore);
             }
         });
     }

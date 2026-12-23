@@ -1,7 +1,4 @@
 using System.ClientModel;
-using System.Text.Encodings.Web;
-using System.Text.Json;
-using DocumentIntelligence.Application.Common;
 using DocumentIntelligence.Application.Questions;
 using DocumentIntelligence.Infrastructure.Embeddings;
 using OpenAI.Chat;
@@ -33,26 +30,6 @@ internal sealed class OpenAiAnswerWriter(ChatClient client) : IAnswerWriter
           numbers in the answer itself.
         """;
 
-    private static readonly BinaryData _schema = BinaryData.FromString(
-        """
-        {
-          "type": "object",
-          "properties": {
-            "found": { "type": "boolean" },
-            "answer": { "type": "string" },
-            "sources": { "type": "array", "items": { "type": "integer" } }
-          },
-          "required": ["found", "answer", "sources"],
-          "additionalProperties": false
-        }
-        """);
-
-    // Polish letters stay as they are: escaped, each would cost several tokens. This JSON never reaches HTML.
-    private static readonly JsonSerializerOptions _json = new(JsonSerializerDefaults.Web)
-    {
-        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
-    };
-
     public static OpenAiAnswerWriter Create(EmbeddingOptions account, string model)
     {
         var (policy, options) = OpenAiTextEmbedder.Connect(account);
@@ -69,32 +46,21 @@ internal sealed class OpenAiAnswerWriter(ChatClient client) : IAnswerWriter
 #pragma warning disable OPENAI001 // Reasoning effort is still marked experimental.
             ReasoningEffortLevel = ChatReasoningEffortLevel.Low,
 #pragma warning restore OPENAI001
-            ResponseFormat = ChatResponseFormat.CreateJsonSchemaFormat("answer", _schema, jsonSchemaIsStrict: true),
+            ResponseFormat = ChatResponseFormat.CreateJsonSchemaFormat("answer", BinaryData.FromString(AnswerReply.Schema), jsonSchemaIsStrict: true),
         };
         try
         {
             return Read(await client.CompleteChatAsync(
                 [new SystemChatMessage(Instructions), new UserChatMessage(Prompt(question, passages))], options, cancellationToken));
         }
-        catch (ClientResultException e) when (e.Message.Contains("content_filter", StringComparison.Ordinal))
+        catch (ClientResultException e) when (AnswerReply.IsBlocked(e))
         {
-            throw Blocked();
+            throw AnswerReply.Blocked();
         }
     }
 
-    internal static string Prompt(string question, IReadOnlyList<Passage> passages) => JsonSerializer.Serialize(
-        new
-        {
-            question,
-            passages = passages.Select((passage, index) => new
-            {
-                number = index + 1,
-                document = passage.Page.Title,
-                page = passage.Page.PageNumber,
-                text = passage.Text,
-            }),
-        },
-        _json);
+    internal static string Prompt(string question, IReadOnlyList<Passage> passages) => AnswerReply.Write(
+        new { question, passages = passages.Select((passage, index) => AnswerReply.Passage(index + 1, passage)) });
 
     internal static WrittenAnswer Read(ChatCompletion completion)
     {
@@ -105,7 +71,7 @@ internal sealed class OpenAiAnswerWriter(ChatClient client) : IAnswerWriter
 
         if (completion.FinishReason == ChatFinishReason.ContentFilter)
         {
-            throw Blocked();
+            throw AnswerReply.Blocked();
         }
 
         if (completion.FinishReason != ChatFinishReason.Stop)
@@ -113,14 +79,6 @@ internal sealed class OpenAiAnswerWriter(ChatClient client) : IAnswerWriter
             throw new InvalidOperationException($"The model stopped before finishing the answer: {completion.FinishReason}.");
         }
 
-        var reply = JsonSerializer.Deserialize<Reply>(string.Concat(completion.Content.Select(part => part.Text)), _json)
-            ?? throw new InvalidOperationException("The model returned no answer.");
-        return new WrittenAnswer(reply.Found ? reply.Answer : null, reply.Sources);
+        return AnswerReply.Read(string.Concat(completion.Content.Select(part => part.Text)));
     }
-
-    private static RequestValidationException Blocked() => RequestValidationException.For(
-        "question",
-        "A safety filter blocked this question, because of its wording or because of text in a matching document. Ask it differently or use the search.");
-
-    private sealed record Reply(bool Found, string Answer, IReadOnlyList<int> Sources);
 }

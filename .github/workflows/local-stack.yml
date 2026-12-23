@@ -57,7 +57,7 @@ jobs:
           sed -i 's/^ACCEPT_EULA=.*/ACCEPT_EULA=Y/' .env
 
       - name: Build and start the stack
-        run: docker compose up -d --build --wait --wait-timeout 300
+        run: docker compose --profile chat up -d --build --wait --wait-timeout 300
 
       - name: Smoke test (bash)
         run: ./scripts/smoke-local-stack.sh
@@ -82,6 +82,8 @@ jobs:
           export DOCINTEL_TEST_SQL="Server=localhost,${SQL_PORT};User ID=sa;Password=${MSSQL_SA_PASSWORD};Encrypt=True;TrustServerCertificate=True"
           export DOCINTEL_TEST_BLOB="UseDevelopmentStorage=true"
           export DOCINTEL_TEST_SERVICEBUS="Endpoint=sb://localhost;SharedAccessKeyName=RootManageSharedAccessKey;SharedAccessKey=SAS_KEY_VALUE;UseDevelopmentEmulator=true;"
+          # The emulator's published key, the same for everyone.
+          export DOCINTEL_TEST_COSMOS="AccountEndpoint=https://localhost:${COSMOS_PORT}/;AccountKey=C2y6yDjf5/R+ob0N8A7Cgv30VRDJIWEHLM+4QDU5DE2nQ9nDuVTqobD4b8mGGyPMbIZnqyMsEcaGQy67XIw/Jw==;DisableServerCertificateValidation=True;"
           export DOCINTEL_REQUIRE_SQL=true
           export DOCINTEL_REQUIRE_OCR=true
           dotnet test --project tests/IntegrationTests --configuration Release --report-xunit-trx --results-directory TestResults
@@ -96,11 +98,11 @@ jobs:
 
       - name: Show service logs
         if: failure()
-        run: docker compose logs --no-color --tail 200
+        run: docker compose --profile chat logs --no-color --tail 200
 
       - name: Stop the stack
         if: always()
-        run: docker compose down --volumes
+        run: docker compose --profile chat down --volumes
 
   # A job of its own: the SQL Server image, the test build and the three app images
   # together fill the disk of one hosted runner.

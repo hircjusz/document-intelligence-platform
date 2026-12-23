@@ -114,7 +114,7 @@ public sealed class PolishAnswerTests(ITestOutputHelper output)
     }
 
     /// <summary>One page per text; ranks by meaning only.</summary>
-    private sealed class InMemoryPassages(ITextEmbedder embedder, IEnumerable<string> texts) : IPassageSearch
+    internal sealed class InMemoryPassages(ITextEmbedder embedder, IEnumerable<string> texts) : IPassageSearch
     {
         private readonly List<Passage> _passages = [.. texts.Select((text, index) =>
             new Passage(new PassagePage(index + 1, Guid.NewGuid(), $"Dokument {index + 1}", index + 1, text), new TextChunk(0, text.Length)))];
@@ -122,14 +122,14 @@ public sealed class PolishAnswerTests(ITestOutputHelper output)
         private Task<IReadOnlyList<ReadOnlyMemory<float>>>? _vectors;
 
         public async Task<IReadOnlyList<Passage>> FindByMeaningAsync(
-            ReadOnlyMemory<float> question, string model, Guid? categoryId, int take, CancellationToken cancellationToken)
+            ReadOnlyMemory<float> question, string model, Guid? categoryId, Guid? documentId, int take, CancellationToken cancellationToken)
         {
             var vectors = await (_vectors ??= embedder.EmbedAsync([.. _passages.Select(p => p.Text)], cancellationToken));
             return [.. _passages.Zip(vectors).OrderByDescending(item => Similarity(question, item.Second)).Take(take).Select(item => item.First)];
         }
 
         public Task<IReadOnlyList<PassagePage>> FindByWordsAsync(
-            string fullTextCondition, Guid? categoryId, int take, CancellationToken cancellationToken) =>
+            string fullTextCondition, Guid? categoryId, Guid? documentId, int take, CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlyList<PassagePage>>([]);
 
         private static float Similarity(ReadOnlyMemory<float> a, ReadOnlyMemory<float> b)

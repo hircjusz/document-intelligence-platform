@@ -163,11 +163,11 @@ public sealed class QuestionServiceTests
         public string? Condition { get; private set; }
 
         public Task<IReadOnlyList<Passage>> FindByMeaningAsync(
-            ReadOnlyMemory<float> question, string model, Guid? categoryId, int take, CancellationToken cancellationToken) =>
+            ReadOnlyMemory<float> question, string model, Guid? categoryId, Guid? documentId, int take, CancellationToken cancellationToken) =>
             Task.FromResult(ByMeaning);
 
         public Task<IReadOnlyList<PassagePage>> FindByWordsAsync(
-            string fullTextCondition, Guid? categoryId, int take, CancellationToken cancellationToken)
+            string fullTextCondition, Guid? categoryId, Guid? documentId, int take, CancellationToken cancellationToken)
         {
             Condition = fullTextCondition;
             return Task.FromResult(ByWords);

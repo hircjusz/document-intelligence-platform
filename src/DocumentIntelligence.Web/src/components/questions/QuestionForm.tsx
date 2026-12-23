@@ -1,7 +1,5 @@
 import { useState } from 'react';
-
-/** The API's limit for a question. */
-const MAX_LENGTH = 500;
+import { QUESTION_MAX_LENGTH, submitOnEnter } from './questionInput';
 
 /** The question box. Asks on the button or Enter only, because every question is a paid call. */
 export function QuestionForm({
@@ -33,15 +31,10 @@ export function QuestionForm({
       <textarea
         id="question"
         rows={3}
-        maxLength={MAX_LENGTH}
+        maxLength={QUESTION_MAX_LENGTH}
         value={text}
         onChange={(e) => setText(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
-            e.preventDefault();
-            submit();
-          }
-        }}
+        onKeyDown={(e) => submitOnEnter(e, submit)}
         placeholder="For example: Ile wynosi kaucja w umowie najmu?"
         className="field h-auto py-2.5"
       />

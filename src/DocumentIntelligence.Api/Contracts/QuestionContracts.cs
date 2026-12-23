@@ -15,5 +15,8 @@ internal static class QuestionMapping
     public static AnswerResponse ToContract(this Answer answer) => new(
         answer.Question,
         answer.Text,
-        [.. answer.Sources.Select(s => new AnswerSourceResponse(s.DocumentId, s.Title, s.Page, s.Excerpt.ToContract()))]);
+        answer.Sources.ToContract());
+
+    public static IReadOnlyList<AnswerSourceResponse> ToContract(this IReadOnlyList<AnswerSource> sources) =>
+        [.. sources.Select(s => new AnswerSourceResponse(s.DocumentId, s.Title, s.Page, s.Excerpt.ToContract()))];
 }

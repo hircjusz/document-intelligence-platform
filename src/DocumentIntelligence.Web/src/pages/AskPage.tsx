@@ -1,13 +1,8 @@
 import { useSearchParams } from 'react-router';
-import { ApiError } from '../api/client';
 import { useAnswer, useFeatures } from '../api/queries';
 import { AnswerView } from '../components/questions/AnswerView';
+import { messageOf } from '../components/questions/messageOf';
 import { QuestionForm } from '../components/questions/QuestionForm';
-
-function messageOf(error: Error): string {
-  const known = error instanceof ApiError && (error.status === 429 ? error.message : error.fieldErrors().question);
-  return known || 'The question could not be answered right now. Try again later.';
-}
 
 /** Questions about the documents (SRCH-8). The question is in the URL, so Back from a source shows the answer again. */
 export function AskPage() {

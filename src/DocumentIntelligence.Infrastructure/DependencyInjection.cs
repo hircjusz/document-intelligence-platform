@@ -1,11 +1,13 @@
 using Azure.Messaging.ServiceBus;
 using DocumentIntelligence.Application.Categories;
+using DocumentIntelligence.Application.Chats;
 using DocumentIntelligence.Application.Documents;
 using DocumentIntelligence.Application.Documents.Processing;
 using DocumentIntelligence.Application.Documents.Upload;
 using DocumentIntelligence.Application.Questions;
 using DocumentIntelligence.Application.Search;
 using DocumentIntelligence.Infrastructure.Azure;
+using DocumentIntelligence.Infrastructure.Chats;
 using DocumentIntelligence.Infrastructure.Embeddings;
 using DocumentIntelligence.Infrastructure.Health;
 using DocumentIntelligence.Infrastructure.Messaging;
@@ -86,6 +88,13 @@ public static class DependencyInjection
             if (configuration["Answers:Model"] is { Length: > 0 } answerModel)
             {
                 services.AddSingleton<IAnswerWriter>(_ => OpenAiAnswerWriter.Create(embeddings, answerModel));
+
+                // Chats also need a place to be kept (ADR 0020).
+                if (CosmosChatOptions.Read(configuration) is { } chats)
+                {
+                    services.AddSingleton<IChatAgent>(_ => DocumentChatAgent.Create(embeddings, answerModel));
+                    services.AddSingleton<IChatStore>(_ => CosmosChatStore.Create(chats));
+                }
             }
         }
 

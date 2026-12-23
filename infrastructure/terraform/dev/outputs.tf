@@ -51,6 +51,10 @@ output "openai_endpoint" {
   value = azurerm_cognitive_account.openai.endpoint
 }
 
+output "cosmos_endpoint" {
+  value = azurerm_cosmosdb_account.this.endpoint
+}
+
 output "api_identity_client_id" {
   description = "Client ID of id-docintel-api: SID of its database user (CREATE USER ... WITH SID, TYPE = E)."
   value       = azurerm_user_assigned_identity.api.client_id

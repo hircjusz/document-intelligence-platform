@@ -35,6 +35,26 @@ public sealed class QuestionService(IPassageSearch passages, ITextEmbedder? embe
 
     public async Task<Answer> AskAsync(string? text, Guid? categoryId, CancellationToken cancellationToken)
     {
+        var question = Validate(text);
+        if (embedder is null || writer is null)
+        {
+            throw new ServiceUnavailableException("Questions about documents are not switched on.");
+        }
+
+        var found = await FindPassagesAsync(passages, embedder, question, categoryId, null, cancellationToken);
+        if (found.Count == 0)
+        {
+            return new Answer(question, null, []);
+        }
+
+        var written = await ExternalCall.RunAsync(
+            token => writer.WriteAsync(question, found, token), _writingLimit, NoAnswerService, cancellationToken);
+        return Ground(question, written, found);
+    }
+
+    /// <summary>The trimmed question, or a validation error.</summary>
+    internal static string Validate(string? text)
+    {
         var question = text?.Trim() ?? string.Empty;
         if (question.Length > MaxLength)
         {
@@ -46,19 +66,12 @@ public sealed class QuestionService(IPassageSearch passages, ITextEmbedder? embe
             throw RequestValidationException.For("question", "Enter a question.");
         }
 
-        if (embedder is null || writer is null)
-        {
-            throw new ServiceUnavailableException("Questions about documents are not switched on.");
-        }
+        return question;
+    }
 
-        var found = await FindPassagesAsync(embedder, question, categoryId, cancellationToken);
-        if (found.Count == 0)
-        {
-            return new Answer(question, null, []);
-        }
-
-        var written = await ExternalCall.RunAsync(
-            token => writer.WriteAsync(question, found, token), _writingLimit, NoAnswerService, cancellationToken);
+    /// <summary>Keeps only sources among the passages found; without one the answer counts as not found.</summary>
+    internal static Answer Ground(string question, WrittenAnswer written, List<Passage> found)
+    {
         var sources = written.Sources
             .Where(number => number >= 1 && number <= found.Count)
             .Select(number => found[number - 1])
@@ -71,17 +84,17 @@ public sealed class QuestionService(IPassageSearch passages, ITextEmbedder? embe
             : new Answer(question, written.Text.Trim(), sources);
     }
 
-    private async Task<List<Passage>> FindPassagesAsync(
-        ITextEmbedder textEmbedder, string question, Guid? categoryId, CancellationToken cancellationToken)
+    internal static async Task<List<Passage>> FindPassagesAsync(
+        IPassageSearch passages, ITextEmbedder textEmbedder, string question, Guid? categoryId, Guid? documentId, CancellationToken cancellationToken)
     {
         var vectors = await ExternalCall.RunAsync(
             token => textEmbedder.EmbedAsync([question], token), _embeddingLimit, NoAnswerService, cancellationToken);
-        var byMeaning = await passages.FindByMeaningAsync(vectors[0], textEmbedder.Model, categoryId, MaxPassages, cancellationToken);
+        var byMeaning = await passages.FindByMeaningAsync(vectors[0], textEmbedder.Model, categoryId, documentId, MaxPassages, cancellationToken);
 
         var words = new QuestionWords(question);
         var pages = words.FullTextCondition.Length == 0
             ? []
-            : await passages.FindByWordsAsync(words.FullTextCondition, categoryId, MaxPassages, cancellationToken);
+            : await passages.FindByWordsAsync(words.FullTextCondition, categoryId, documentId, MaxPassages, cancellationToken);
         var byWords = pages
             .Select(page => words.BestChunk(page.Text) is { } chunk ? new Passage(page, chunk) : null)
             .OfType<Passage>();
