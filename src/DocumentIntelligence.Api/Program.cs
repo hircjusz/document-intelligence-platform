@@ -2,6 +2,7 @@ using System.Text.Json.Serialization;
 using DocumentIntelligence.Api;
 using DocumentIntelligence.Api.Documents;
 using DocumentIntelligence.Api.Endpoints;
+using DocumentIntelligence.Api.Mcp;
 using DocumentIntelligence.Api.Security;
 using DocumentIntelligence.Application;
 using DocumentIntelligence.Application.Documents.Upload;
@@ -28,6 +29,7 @@ builder.Services.AddQuestionRateLimit();
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddOutboxDispatcher(builder.Configuration);
+builder.Services.AddMcpServer().WithHttpTransport().WithTools<DocumentTools>();
 
 builder.Services.AddSingleton(builder.Configuration.GetSection("Uploads").Get<UploadPolicy>() ?? new UploadPolicy());
 builder.Services.AddScoped<UploadDocumentHandler>();
@@ -55,5 +57,10 @@ app.MapQuestionEndpoints();
 app.MapChatEndpoints();
 app.MapCategoryEndpoints();
 app.MapFeatureEndpoints();
+if (app.Environment.IsDevelopment())
+{
+    // Local only until /mcp has its own Entra ID token and read-only scope.
+    app.MapMcp("/mcp");
+}
 
 app.Run();

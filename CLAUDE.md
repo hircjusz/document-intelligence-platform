@@ -124,6 +124,15 @@ dotnet user-secrets set "Chat:Cosmos:ConnectionString" "<as DOCINTEL_TEST_COSMOS
 dotnet run --project tests/IntegrationTests -- -class '*PolishChatTests' -showLiveOutput
 ```
 
+MCP server (`src/DocumentIntelligence.Api/Mcp`, tools for AI clients; served only in the Development environment until it has its own Entra ID token):
+
+```bash
+dotnet run --project src/DocumentIntelligence.Api -- --environment Development --urls http://localhost:5000   # MCP at http://localhost:5000/mcp; .mcp.json connects Claude Code to it
+dotnet run --project tests/IntegrationTests -- -class '*McpServerTests'   # a real MCP client against the API, no database needed
+```
+
+- Tools are methods of `DocumentTools` and only read. Their descriptions are what the client's model sees. Only an `McpException` message reaches the client; other errors become a generic message. Keep `ModelContextProtocol.AspNetCore` at 2.4.1 while the solution is on .NET 10 packages.
+
 Health probes and telemetry (ADR 0014):
 
 ```bash

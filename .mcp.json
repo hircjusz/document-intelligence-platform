@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "document-intelligence-local": {
+      "type": "http",
+      "url": "http://localhost:5000/mcp"
+    }
+  }
+}
